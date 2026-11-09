@@ -17,10 +17,29 @@ struct ClosedLidDisplayPolicy {
 }
 
 final class ClosedLidDisplay {
-    private let display: DisplayBrightness
-    private var originalBrightness: Float?
+    static let defaultsKey = "closedLidOriginalBrightness"
 
-    init(display: DisplayBrightness) { self.display = display }
+    private let display: DisplayBrightness
+    private let defaults: UserDefaults?
+    // Persisted so a crash or force quit with the lid closed can't leave the panel dark.
+    private var originalBrightness: Float? {
+        didSet {
+            if let originalBrightness { defaults?.set(originalBrightness, forKey: Self.defaultsKey) }
+            else { defaults?.removeObject(forKey: Self.defaultsKey) }
+        }
+    }
+
+    init(display: DisplayBrightness, defaults: UserDefaults? = nil) {
+        self.display = display
+        self.defaults = defaults
+        if let saved = (defaults?.object(forKey: Self.defaultsKey) as? NSNumber)?.floatValue {
+            if saved.isFinite, (0...1).contains(saved) { originalBrightness = saved }
+            else { defaults?.removeObject(forKey: Self.defaultsKey) }
+        }
+    }
+
+    /// True when a previous session dimmed the display and didn't restore it.
+    var hasPendingRestore: Bool { originalBrightness != nil }
 
     func setDimmed(_ dimmed: Bool) throws {
         if dimmed {

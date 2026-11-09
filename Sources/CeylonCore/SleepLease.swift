@@ -47,6 +47,11 @@ final class SleepLease {
 
     func stop() throws { try recover() }
 
+    /// True while a journaled original setting still needs restoring, or the journal can't be read.
+    var hasPendingRestore: Bool {
+        do { return try journal.load() != nil } catch { return true }
+    }
+
     func expire(now: Date) throws {
         if let expiresAt, now >= expiresAt { try stop() }
     }

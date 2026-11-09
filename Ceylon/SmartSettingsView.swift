@@ -7,6 +7,7 @@ struct SmartSettingsView: View {
     @State private var selectedCommand: UUID?
     @State private var command = ""
     @State private var commandError: String?
+    @State private var confirmingAdapters = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -66,6 +67,10 @@ struct SmartSettingsView: View {
                             .foregroundStyle(.secondary)
                     }
                     .disabled(!model.automation.agentsEnabled)
+
+                    if !model.adapterTools.isEmpty || !model.installedAdapters.isEmpty {
+                        adapterRow
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(8)
@@ -143,6 +148,47 @@ struct SmartSettingsView: View {
             }
         }
         .toggleStyle(.checkbox)
+        .onAppear { model.refreshAgentAdapters() }
+        .confirmationDialog("Install activity adapters?", isPresented: $confirmingAdapters) {
+            Button("Install") { model.installAgentAdapters() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(adapterChanges)
+        }
+    }
+
+    private var adapterRow: some View {
+        HStack {
+            Text(model.agentAdaptersApproved ? "Adapters installed for \(names(model.installedAdapters))"
+                                             : "\(names(model.adapterTools)) \(model.adapterTools.count == 1 ? "needs" : "need") an adapter")
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .truncationMode(.tail)
+            Spacer()
+            if model.agentAdaptersApproved {
+                Button("Remove Adapters") { model.removeAgentAdapters() }
+                    .help("Removes Ceylon’s hook entries and adapter files. Other hooks and extensions are kept.")
+            } else {
+                Button("Install Adapters…") { confirmingAdapters = true }
+                    .help("Cursor, OpenCode, and Pi report agent activity through a small local adapter. Codex and Claude Code don’t need one.")
+            }
+        }
+    }
+
+    private var adapterChanges: String {
+        let changes = model.adapterTools.map { tool -> String in
+            switch tool {
+            case .cursor: "Cursor: adds hook entries to ~/.cursor/hooks.json and keeps a backup of the original."
+            case .opencode: "OpenCode: adds plugins/ceylon-activity.js to its configuration folder."
+            case .pi: "Pi: adds extensions/ceylon-activity.js to its agent folder."
+            }
+        }
+        return (changes + ["Adapters record only whether an agent is working, never prompts or tool contents. You can remove them here at any time."])
+            .joined(separator: "\n\n")
+    }
+
+    private func names(_ tools: [AgentIntegrationInstaller.Tool]) -> String {
+        ListFormatter.localizedString(byJoining: tools.map(\.rawValue))
     }
 
     private func removeApplication() {

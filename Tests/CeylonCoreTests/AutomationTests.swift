@@ -76,7 +76,16 @@ final class AutomationTests: XCTestCase {
         ]
         let processes = [process("/opt/bin/codex", id: 21), process("/opt/bin/claude", id: 22), process("/usr/bin/wget", id: 23)]
         let matches = AutomationMatcher.matches(configuration: config, applications: apps, processes: processes, activeAgents: Set(CodingAgent.allCases))
-        XCTAssertEqual(Set(matches.map(\.title)), Set(CodingAgent.allCases.map(\.title) + ["wget"]))
+        XCTAssertEqual(Set(matches.map(\.title)), ["Codex", "Claude Code", "Cursor", "OpenCode", "Pi", "wget"])
+    }
+
+    func testDesktopAndCLIVariantsShareOneMatchWithoutAVariantLabel() {
+        var config = AutomationConfiguration()
+        config.isEnabled = true
+        let matches = AutomationMatcher.matches(configuration: config, applications: [], processes: [],
+                                                activeAgents: [.codexDesktop, .codexCLI, .claudeCLI])
+        XCTAssertEqual(matches.map(\.title), ["Codex", "Claude Code"])
+        XCTAssertEqual(Set(matches.map(\.id)).count, 2)
     }
 
     func testCommandValidationRejectsArgumentsAndAcceptsPathsWithSpaces() {

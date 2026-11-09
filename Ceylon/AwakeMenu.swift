@@ -75,12 +75,8 @@ struct AwakeMenu: View {
                 Button("Settings…", systemImage: "gearshape", action: showSettings)
                     .keyboardShortcut(",", modifiers: [.command])
                 Divider()
-                Button("Quit Ceylon", systemImage: "power") {
-                    Task {
-                        await model.shutdown()
-                        NSApp.terminate(nil)
-                    }
-                }
+                // The app delegate ends sessions and restores system state before quitting.
+                Button("Quit Ceylon", systemImage: "power") { NSApp.terminate(nil) }
                 .keyboardShortcut("q", modifiers: [.command])
             } label: {
                 Image(systemName: "ellipsis")

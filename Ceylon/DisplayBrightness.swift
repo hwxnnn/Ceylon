@@ -32,9 +32,10 @@ final class BuiltInDisplayBrightness: DisplayBrightness {
 
     func setBrightness(_ value: Float) throws {
         guard let framework, let symbol = dlsym(framework, "DisplayServicesSetBrightness"),
-              let displayID else { throw failure() }
+              let display = displayID ?? builtInDisplay() else { throw failure() }
+        displayID = display
         let setBrightness = unsafeBitCast(symbol, to: SetBrightness.self)
-        guard setBrightness(displayID, value) == 0 else { throw failure() }
+        guard setBrightness(display, value) == 0 else { throw failure() }
     }
 
     private func builtInDisplay() -> CGDirectDisplayID? {

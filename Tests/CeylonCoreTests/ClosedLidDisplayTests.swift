@@ -104,6 +104,22 @@ final class ClosedLidDisplayTests: XCTestCase {
         display = nil
         XCTAssertEqual(brightness.value, 0.65)
     }
+
+    func testBrightnessIsRestoredAfterAnUncleanExit() throws {
+        let suite = "CeylonTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let brightness = FakeBrightness(value: 0.65)
+        let crashed = ClosedLidDisplay(display: brightness, defaults: defaults)
+        try crashed.setDimmed(true)
+        // Simulate the process dying without running deinit.
+        let relaunched = ClosedLidDisplay(display: brightness, defaults: defaults)
+        XCTAssertTrue(relaunched.hasPendingRestore)
+        try relaunched.setDimmed(false)
+        XCTAssertEqual(brightness.value, 0.65)
+        XCTAssertFalse(ClosedLidDisplay(display: brightness, defaults: defaults).hasPendingRestore)
+        withExtendedLifetime(crashed) {}
+    }
 }
 
 private final class FakeBrightness: DisplayBrightness {

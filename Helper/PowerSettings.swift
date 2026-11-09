@@ -42,7 +42,7 @@ final class PowerSettings: SleepSettings {
 }
 
 final class FileSleepJournal: SleepJournal {
-    private let url = URL(fileURLWithPath: "/var/db/com.ceylon.Ceylon.sleep-lease.plist")
+    private let url = URL(fileURLWithPath: "/var/db/com.hwxnnn.ceylon.sleep-lease.plist")
 
     func load() throws -> Bool? {
         guard FileManager.default.fileExists(atPath: url.path) else { return nil }

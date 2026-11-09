@@ -6,7 +6,9 @@ import ServiceManagement
 final class AwakeModel: ObservableObject {
     @Published private(set) var isAwake = false
     @Published private(set) var deadline: Date?
-    @Published var errorMessage: String?
+    @Published var errorMessage: String? {
+        didSet { if let errorMessage { Log.app.error("\(errorMessage, privacy: .public)") } }
+    }
     @Published private(set) var closedLidEnabled = false
     @Published private(set) var helperStatus = SMAppService.Status.notRegistered
     @Published private(set) var launchAtLogin = false
@@ -14,6 +16,11 @@ final class AwakeModel: ObservableObject {
     @Published private(set) var automaticMonitoringError: String?
     @Published private(set) var thermalState: ProcessInfo.ThermalState
     @Published private(set) var powerSource: PowerSourceState
+    /// Agents with a configuration folder, which can use an activity adapter.
+    @Published private(set) var adapterTools: [AgentIntegrationInstaller.Tool] = []
+    @Published private(set) var installedAdapters: [AgentIntegrationInstaller.Tool] = []
+    /// Adapters change other apps' configuration, so they're installed only after the user agrees.
+    @Published private(set) var agentAdaptersApproved = false
     @Published private var session = KeepAwakeSession()
     @Published private var hasCheckedAutomation = false
 
@@ -103,7 +110,7 @@ final class AwakeModel: ObservableObject {
     private let allowsMonitoring: Bool
     private let activityMonitor = AutomaticActivityMonitor()
     private let assertions = PowerAssertions()
-    private let lidDisplay = ClosedLidDisplay(display: BuiltInDisplayBrightness())
+    private let lidDisplay: ClosedLidDisplay
     private let helper = HelperClient()
     private var timer: AnyCancellable?
     private var activation: AnyCancellable?
@@ -120,6 +127,7 @@ final class AwakeModel: ObservableObject {
     private var isLidClosed = false
     private var automaticExpiryTask: Task<Void, Never>?
     private var isShuttingDown = false
+    private(set) var hasShutDown = false
 
     init(defaults: UserDefaults = .standard, monitorAutomatically: Bool = true,
          thermalStateProvider: @escaping () -> ProcessInfo.ThermalState = { ProcessInfo.processInfo.thermalState },
@@ -127,6 +135,7 @@ final class AwakeModel: ObservableObject {
         self.defaults = defaults
         self.thermalStateProvider = thermalStateProvider
         self.powerSourceProvider = powerSourceProvider
+        lidDisplay = ClosedLidDisplay(display: BuiltInDisplayBrightness(), defaults: defaults)
         // Reading the state before subscribing enables macOS thermal notifications.
         thermalState = thermalStateProvider()
         heatProtectionEnabled = defaults.bool(forKey: "heatProtectionEnabled")
@@ -143,6 +152,18 @@ final class AwakeModel: ObservableObject {
             try? JSONDecoder().decode(AutomationConfiguration.self, from: $0)
         } ?? AutomationConfiguration()
         closedLidEnabled = defaults.bool(forKey: "closedLidEnabled")
+        if lidDisplay.hasPendingRestore {
+            // A previous run ended while the lid was closed. Retried when the session state is next applied.
+            Log.power.notice("Restoring built-in brightness left by a previous session.")
+            try? lidDisplay.setDimmed(false)
+        }
+        refreshAgentAdapters()
+        if let approved = defaults.object(forKey: "agentAdaptersApproved") as? Bool {
+            agentAdaptersApproved = approved
+        } else {
+            // Earlier versions installed adapters automatically; keep existing installations working.
+            agentAdaptersApproved = !installedAdapters.isEmpty
+        }
         refreshServices()
         lidMonitor = LidMonitor { [weak self] closed in
             guard let self else { return }
@@ -175,6 +196,7 @@ final class AwakeModel: ObservableObject {
                 automaticMatches = matches
                 updateAutomaticSession()
             case .failure(let error):
+                Log.automation.error("Monitoring failed: \(error.localizedDescription, privacy: .public)")
                 automaticMonitoringError = error.localizedDescription
                 automaticMatches = []
                 session.updateAutomatic(hasMatch: false, enabled: false, grace: .immediately, now: Date())
@@ -216,11 +238,19 @@ final class AwakeModel: ObservableObject {
             }
         } else {
             do { try lidDisplay.setDimmed(false) }
-            catch { errorMessage = error.localizedDescription }
+            catch {
+                // The built-in panel is offline while the lid is closed; restoration retries when it opens.
+                if !isLidClosed { errorMessage = error.localizedDescription }
+            }
             assertions.stop()
         }
         isAwake = desired
-        if previous != desired { reconcile() }
+        if previous != desired {
+            let change = desired ? "started" : "ended"
+            let pause = pauseReason.map { String(describing: $0) } ?? "none"
+            Log.power.info("Keep-awake \(change, privacy: .public); manual: \(self.isManuallyAwake), automatic: \(self.isAutomaticallyAwake), pause: \(pause, privacy: .public)")
+            reconcile()
+        }
     }
 
     private func updateDisplayState() throws {
@@ -261,21 +291,18 @@ final class AwakeModel: ObservableObject {
 
     private func configureAutomation() {
         guard allowsMonitoring, !isShuttingDown else { return }
-        if automation.isEnabled && automation.agentsEnabled,
-           Bundle.main.bundleIdentifier == HelperIdentity.app,
-           let resources = Bundle.main.resourceURL, let executable = Bundle.main.executableURL {
-            do {
-                try AgentIntegrationInstaller(home: FileManager.default.homeDirectoryForCurrentUser,
-                    resources: resources.appendingPathComponent("AgentIntegrations"), executable: executable,
-                    environment: ProcessInfo.processInfo.environment).install()
-            } catch { errorMessage = error.localizedDescription }
+        if automation.isEnabled && automation.agentsEnabled && agentAdaptersApproved, let installer = agentInstaller {
+            // Refreshes adapters for newly installed agents and keeps Cursor's hook pointed at this app.
+            do { try installer.install() }
+            catch { errorMessage = error.localizedDescription }
+            refreshAgentAdapters()
         }
         if !automation.isEnabled {
             automaticMatches = []
             hasCheckedAutomation = false
             automaticMonitoringError = nil
         } else {
-            let agentIDs = automation.agentsEnabled ? CodingAgent.allCases.map { "agent:\($0.rawValue)" } : []
+            let agentIDs = automation.agentsEnabled ? CodingAgent.allCases.map(\.matchID) : []
             let appIDs = automation.appsEnabled ? automation.applications.filter(\.isEnabled).map { "app:\($0.id)" } : []
             let commandIDs = automation.commandsEnabled ? automation.commands.filter(\.isEnabled).map { "command:\($0.id)" } : []
             let enabledIDs = Set(agentIDs + appIDs + commandIDs)
@@ -284,6 +311,60 @@ final class AwakeModel: ObservableObject {
         }
         updateAutomaticSession()
         activityMonitor.update(configuration: automation)
+    }
+
+    private var agentInstaller: AgentIntegrationInstaller? {
+        guard Bundle.main.bundleIdentifier == HelperIdentity.app,
+              let resources = Bundle.main.resourceURL, let executable = Bundle.main.executableURL else { return nil }
+        return AgentIntegrationInstaller(home: FileManager.default.homeDirectoryForCurrentUser,
+                                         resources: resources.appendingPathComponent("AgentIntegrations"),
+                                         executable: executable, environment: ProcessInfo.processInfo.environment)
+    }
+
+    func refreshAgentAdapters() {
+        guard let installer = agentInstaller else { return }
+        adapterTools = installer.availableTools
+        installedAdapters = installer.installedTools
+    }
+
+    func installAgentAdapters() {
+        guard let installer = agentInstaller else { return }
+        agentAdaptersApproved = true
+        defaults.set(true, forKey: "agentAdaptersApproved")
+        do {
+            try installer.install()
+            Log.automation.notice("Installed agent adapters.")
+        } catch { errorMessage = error.localizedDescription }
+        refreshAgentAdapters()
+    }
+
+    func removeAgentAdapters() {
+        agentAdaptersApproved = false
+        defaults.set(false, forKey: "agentAdaptersApproved")
+        guard let installer = agentInstaller else { return }
+        do {
+            try installer.uninstall()
+            Log.automation.notice("Removed agent adapters.")
+        } catch { errorMessage = error.localizedDescription }
+        refreshAgentAdapters()
+    }
+
+    /// Ends sessions and removes the helper, agent adapters, and login item so the app can be trashed.
+    func removeSystemComponents() async -> Bool {
+        let previousError = errorMessage
+        errorMessage = nil
+        setAwake(false)
+        automation.isEnabled = false
+        setClosedLid(false)
+        await reconcileTask?.value
+        do { try await helper.unregister() }
+        catch { errorMessage = error.localizedDescription }
+        removeAgentAdapters()
+        if launchAtLogin { setLaunchAtLogin(false) }
+        refreshServices()
+        let succeeded = errorMessage == nil
+        if succeeded { errorMessage = previousError }
+        return succeeded
     }
 
     private func updateAutomaticSession() {
@@ -320,6 +401,8 @@ final class AwakeModel: ObservableObject {
             }
         }
         pendingLidApproval = false
+        // Closed-lid sessions can run in a bag; pause them if the Mac overheats. Users can still turn this off.
+        if enabled && !closedLidEnabled && !heatProtectionEnabled { heatProtectionEnabled = true }
         closedLidEnabled = enabled
         defaults.set(enabled, forKey: "closedLidEnabled")
         do { try updateDisplayState() }
@@ -369,6 +452,10 @@ final class AwakeModel: ObservableObject {
     }
 
     func shutdown() async {
+        guard !isShuttingDown else {
+            await reconcileTask?.value
+            return
+        }
         isShuttingDown = true
         activityMonitor.stop()
         timer = nil
@@ -383,6 +470,7 @@ final class AwakeModel: ObservableObject {
         updatePowerState()
         await reconcileTask?.value
         helper.disconnect()
+        hasShutDown = true
     }
 
     func refreshServices() {
@@ -427,6 +515,8 @@ final class AwakeModel: ObservableObject {
                     } else if mayHaveLease {
                         try await helper.end()
                         mayHaveLease = false
+                        // Let the helper exit while idle; it restarts on demand.
+                        helper.disconnect()
                     }
                 } catch {
                     helper.disconnect() // Helper also restores on disconnect or lease expiry.

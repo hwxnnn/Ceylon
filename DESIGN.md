@@ -4,8 +4,8 @@ description: Quiet native macOS controls for keeping a Mac awake.
 layout:
   settings-width: "540pt"
   general-height: "232pt"
-  smart-height: "620pt"
-  advanced-height: "288pt"
+  smart-height: "652pt"
+  advanced-height: "330pt"
   menu-width: "328pt"
   menu-inset: "20pt"
   menu-gap: "16pt"
@@ -23,13 +23,13 @@ SwiftUI and AppKit own typography, semantic colors, backgrounds, control shapes,
 
 ## Settings
 
-Settings uses compact native preferences. Preserve the original icon-over-label toolbar destinations: General, Smart, and Advanced. Pane width is 540 points; content heights are 232, 620, and 288 points respectively.
+Settings uses compact native preferences. Preserve the original icon-over-label toolbar destinations: General, Smart, and Advanced. Pane width is 540 points; content heights are 232, 652, and 330 points respectively.
 
 General is a centered two-column Grid with trailing labels, 18-point column gaps, 20-point row gaps, and 28-point pane insets. Startup, While awake, and Keep unlocked group the original checkbox controls and Lock Screen action. Closed-lid behavior and conditional helper approval remain in General.
 
-Smart uses the original separate Apps, Agents, and Commands GroupBoxes. Each group has its own checkbox; Apps and Commands have selectable bordered 72-point lists with per-rule checkboxes. Add and selected-rule Remove buttons remain below the lists. Agents shows supported names and coverage; all agents are monitored together. Commands retains its text field, Return-to-add, and inline validation. Release delay follows the groups. Disabled groups preserve their rules and disable only their editors.
+Smart uses the original separate Apps, Agents, and Commands GroupBoxes. Each group has its own checkbox; Apps and Commands have selectable bordered 72-point lists with per-rule checkboxes. Add and selected-rule Remove buttons remain below the lists. Agents shows supported names and coverage; all agents are monitored together. When Cursor, OpenCode, or Pi is installed, Agents adds one row with adapter status and an Install Adapters… button (its confirmation lists each change) or a Remove Adapters button. Running agents are named by product only, such as “Codex”, without a desktop or CLI variant. Commands retains its text field, Return-to-add, and inline validation. Release delay follows the groups. Disabled groups preserve their rules and disable only their editors.
 
-Advanced uses the same centered two-column Grid as General. Safety contains Heat Protection. Battery contains low-battery protection with a 10%, 20%, or 30% limit and power-adapter-only operation. Sessions can end manual ownership when the Mac sleeps. Menu bar can show a countdown beside the cup during timed manual sessions. New controls are opt-in; the initial battery limit is 20%. Cooling and battery pause status appear only when applicable. Explanations remain in help tooltips; errors and approval actions appear only when relevant. Settings uses system typography and appearance, with no custom display selector, source editor, or thermal readout.
+Advanced uses the same centered two-column Grid as General. Safety contains Heat Protection. Battery contains low-battery protection with a 10%, 20%, or 30% limit and power-adapter-only operation. Sessions can end manual ownership when the Mac sleeps. Menu bar can show a countdown beside the cup during timed manual sessions. Uninstall has a Remove Ceylon’s Components… button with a destructive confirmation and a completion alert offering to quit. New controls are opt-in, except that enabling closed-lid mode also turns on Heat Protection; the initial battery limit is 20%. Cooling and battery pause status appear only when applicable. Explanations remain in help tooltips; errors and approval actions appear only when relevant. Settings uses system typography and appearance, with no custom display selector, source editor, or thermal readout.
 
 The menu bar panel retains its separately requested design and interactions.
 

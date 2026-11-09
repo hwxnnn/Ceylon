@@ -6,7 +6,7 @@ final class AutomaticActivityMonitor {
     var onUpdate: ((Result<[AutomationMatch], Error>) -> Void)?
 
     private var configuration = AutomationConfiguration()
-    private let queue = DispatchQueue(label: "com.ceylon.Ceylon.activity", qos: .utility)
+    private let queue = DispatchQueue(label: "com.hwxnnn.ceylon.activity", qos: .utility)
     private var timer: AnyCancellable?
     private var observers: [AnyCancellable] = []
     private var generation = 0

@@ -1,6 +1,6 @@
 name: Ceylon
 options:
-  bundleIdPrefix: com.ceylon
+  bundleIdPrefix: com.hwxnnn
   deploymentTarget:
     macOS: "14.0"
 settings:
@@ -19,6 +19,7 @@ targets:
     sources:
       - path: Ceylon
       - path: Shared/HelperProtocol.swift
+      - path: Shared/CodeSignature.swift
       - path: Sources/CeylonCore/SessionDuration.swift
       - path: Sources/CeylonCore/PowerProtection.swift
       - path: Sources/CeylonCore/AutomationRules.swift
@@ -38,12 +39,14 @@ targets:
       path: Ceylon/Info.plist
       properties:
         CFBundleDisplayName: Ceylon
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSUIElement: true
         LSApplicationCategoryType: public.app-category.utilities
-        NSHumanReadableCopyright: "Copyright © 2026"
+        NSHumanReadableCopyright: "Copyright © 2026 Joohwan Lee. All rights reserved."
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.ceylon.Ceylon
+        PRODUCT_BUNDLE_IDENTIFIER: com.hwxnnn.ceylon
         ASSETCATALOG_COMPILER_APPICON_NAME: Ceylon
         COMBINE_HIDPI_IMAGES: YES
     dependencies:
@@ -56,7 +59,7 @@ targets:
           mkdir -p "$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/Library/HelperTools"
           mkdir -p "$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/Library/LaunchDaemons"
           cp "$BUILT_PRODUCTS_DIR/CeylonHelper" "$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/Library/HelperTools/CeylonHelper"
-          cp "$SRCROOT/Helper/com.ceylon.Ceylon.helper.plist" "$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/Library/LaunchDaemons/"
+          cp "$SRCROOT/Helper/com.hwxnnn.ceylon.helper.plist" "$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/Library/LaunchDaemons/"
         basedOnDependencyAnalysis: false
   CeylonHelper:
     type: tool
@@ -65,10 +68,13 @@ targets:
       - path: Helper
         excludes: ["*.plist"]
       - path: Shared/HelperProtocol.swift
+      - path: Shared/CodeSignature.swift
       - path: Sources/CeylonCore/SleepLease.swift
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.ceylon.Ceylon.helper
+        PRODUCT_BUNDLE_IDENTIFIER: com.hwxnnn.ceylon.helper
+        # Embeds the identifier and version in the tool so its signature carries them.
+        INFOPLIST_FILE: Helper/Info.plist
         SKIP_INSTALL: YES
         CREATE_INFOPLIST_SECTION_IN_BINARY: YES
 schemes:

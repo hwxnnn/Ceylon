@@ -4,6 +4,9 @@ import ServiceManagement
 struct SettingsView: View {
     @ObservedObject var model: AwakeModel
     @State private var selectedTab: SettingsTab
+    @State private var confirmingRemoval = false
+    @State private var removalFinished = false
+    @State private var isRemoving = false
 
     init(model: AwakeModel, selectedTab: SettingsTab = .general) {
         self.model = model
@@ -95,9 +98,33 @@ struct SettingsView: View {
                 Toggle("Show session countdown", isOn: $model.showMenuBarCountdown)
                     .help("Shows the remaining time next to the cup during a timed manual session. Hidden for indefinite, automatic, and paused sessions.")
             }
+            GridRow(alignment: .firstTextBaseline) {
+                Text("Uninstall:")
+                Button("Remove Ceylon’s Components…") { confirmingRemoval = true }
+                    .disabled(isRemoving)
+                    .help("Ends keep-awake sessions and removes the closed-lid helper, agent adapters, and login item, so Ceylon can be moved to the Trash.")
+            }
         }
         .toggleStyle(.checkbox)
         .frame(maxWidth: .infinity, alignment: .center)
+        .confirmationDialog("Remove Ceylon’s components?", isPresented: $confirmingRemoval) {
+            Button("Remove", role: .destructive) {
+                isRemoving = true
+                Task {
+                    removalFinished = await model.removeSystemComponents()
+                    isRemoving = false
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Keep-awake sessions end, and the closed-lid helper, agent adapters, and login item are removed.")
+        }
+        .alert("Ceylon’s components were removed", isPresented: $removalFinished) {
+            Button("Quit Ceylon") { NSApp.terminate(nil) }
+            Button("Keep Open", role: .cancel) {}
+        } message: {
+            Text("Quit Ceylon and move it to the Trash to finish uninstalling.")
+        }
     }
 
     private var general: some View {
@@ -118,7 +145,7 @@ struct SettingsView: View {
                         get: { model.closedLidEnabled },
                         set: { model.setClosedLid($0) }
                     ))
-                    .help("Keeps the Mac and display awake with built-in brightness at zero while the lid is closed. Brightness returns when opened. Requires Ceylon in Applications and helper approval.")
+                    .help("Keeps the Mac and display awake with built-in brightness at zero while the lid is closed. Brightness returns when opened. Turns on Heat Protection. Requires Ceylon in Applications and helper approval.")
 
                     if model.helperStatus == .requiresApproval ||
                         (model.closedLidEnabled && model.helperStatus != .enabled) {

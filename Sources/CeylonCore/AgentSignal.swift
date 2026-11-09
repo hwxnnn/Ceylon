@@ -110,6 +110,8 @@ enum CursorActivityEvent {
 }
 
 enum CursorHookConfiguration {
+    static let suffix = " --ceylon-cursor-hook"
+
     static func merging(_ data: Data?, command: String) throws -> Data {
         var config: [String: Any] = [:]
         if let data {
@@ -121,13 +123,36 @@ enum CursorHookConfiguration {
         for event in CursorActivityEvent.events {
             if let value = hooks[event], !(value is [[String: Any]]) { throw invalid() }
             var entries = hooks[event] as? [[String: Any]] ?? []
-            entries.removeAll { ($0["command"] as? String)?.hasSuffix(" --ceylon-cursor-hook") == true }
+            entries.removeAll(where: isCeylonHook)
             entries.append(["command": command, "timeout": 5, "failClosed": false])
             hooks[event] = entries
         }
         config["hooks"] = hooks
         if config["version"] == nil { config["version"] = 1 }
         return try JSONSerialization.data(withJSONObject: config, options: [.prettyPrinted, .sortedKeys])
+    }
+
+    static func containsCeylonHook(_ data: Data) -> Bool {
+        guard let config = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let hooks = config["hooks"] as? [String: Any] else { return false }
+        return hooks.values.contains { ($0 as? [[String: Any]])?.contains(where: isCeylonHook) == true }
+    }
+
+    /// Removes Ceylon's entries and any event list that only contained them.
+    static func removing(_ data: Data) throws -> Data {
+        guard var config = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              var hooks = config["hooks"] as? [String: Any] else { throw invalid() }
+        for (event, value) in hooks {
+            guard var entries = value as? [[String: Any]], entries.contains(where: isCeylonHook) else { continue }
+            entries.removeAll(where: isCeylonHook)
+            if entries.isEmpty { hooks.removeValue(forKey: event) } else { hooks[event] = entries }
+        }
+        config["hooks"] = hooks
+        return try JSONSerialization.data(withJSONObject: config, options: [.prettyPrinted, .sortedKeys])
+    }
+
+    private static func isCeylonHook(_ entry: [String: Any]) -> Bool {
+        (entry["command"] as? String)?.hasSuffix(suffix) == true
     }
 
     private static func invalid() -> Error {

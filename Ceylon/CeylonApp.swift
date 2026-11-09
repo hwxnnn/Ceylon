@@ -10,25 +10,52 @@ enum CeylonLauncher {
 
 struct CeylonApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
-    @StateObject private var model = AwakeModel()
 
     var body: some Scene {
         MenuBarExtra {
-            AwakeMenu(model: model)
+            AwakeMenu(model: delegate.model)
         } label: {
-            MenuBarLabel(model: model)
+            MenuBarLabel(model: delegate.model)
         }
         .menuBarExtraStyle(.window)
 
         Settings {
-            SettingsView(model: model)
+            SettingsView(model: delegate.model)
         }
         .windowResizability(.contentSize)
     }
 }
 
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    /// Owned here so every quit path, including logout and restart, can restore system state.
+    let model = AwakeModel()
+    private var isTerminating = false
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
+        DispatchQueue.main.async { ApplicationsFolder.offerMoveIfNeeded() }
+    }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if model.hasShutDown { return .terminateNow }
+        guard !isTerminating else { return .terminateLater }
+        isTerminating = true
+        var replied = false
+        let reply = {
+            guard !replied else { return }
+            replied = true
+            NSApp.reply(toApplicationShouldTerminate: true)
+        }
+        Task {
+            await model.shutdown()
+            reply()
+        }
+        // Never block logout for long; the helper also restores sleep when the connection drops.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 10) {
+            if !replied { Log.app.error("Quit cleanup timed out.") }
+            reply()
+        }
+        return .terminateLater
     }
 }

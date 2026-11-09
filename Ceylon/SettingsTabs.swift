@@ -22,8 +22,8 @@ enum SettingsTab: String, CaseIterable {
     var contentHeight: CGFloat {
         switch self {
         case .general: 232
-        case .smart: 620
-        case .advanced: 288
+        case .smart: 652
+        case .advanced: 330
         }
     }
 }

@@ -1,0 +1,20 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    # Needs an Xcode that can compile Icon Composer icons (Xcode 26 or later).
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unit tests
+        run: swift test
+      - name: Agent adapter checks
+        run: node --experimental-vm-modules Tools/VerifyAgentIntegrations.mjs
+      - name: Build app and helper
+        run: >
+          xcodebuild -project Ceylon.xcodeproj -scheme Ceylon -configuration Release
+          -derivedDataPath build CODE_SIGNING_ALLOWED=NO build

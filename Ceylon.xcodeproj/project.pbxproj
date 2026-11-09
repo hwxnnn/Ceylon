@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		0BA426F8BF18DFDF686FD120 /* MenuBarIcon.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5E3669A4FC7DD4C1EB854B2 /* MenuBarIcon.swift */; };
+		0EE5082D827F8DAA8BC95961 /* ApplicationsFolder.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFC96166FE565B42E7D6A03E /* ApplicationsFolder.swift */; };
 		1312427FC13EC3BFED679FFF /* AutomationRules.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9359DBA2BBB1A3304B4F7824 /* AutomationRules.swift */; };
 		168A0FAFAE351701A9786CDC /* LidMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64DB390D3D3D1C947DB50969 /* LidMonitor.swift */; };
 		191FFE115BBBD3FE919FA554 /* HelperClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 239C0312880007C466B7BB4C /* HelperClient.swift */; };
@@ -21,6 +22,7 @@
 		509F8FA7BBDECF1CB30A741C /* SmartSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10C1E2D41868A78ABB17B831 /* SmartSettingsView.swift */; };
 		5106252647DB08BD14644476 /* HelperProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 074DC133660D00D61E406063 /* HelperProtocol.swift */; };
 		71210876833A1C054C58CD15 /* AutomaticActivityMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5466AABC30AE17D4D35DB82 /* AutomaticActivityMonitor.swift */; };
+		73255CA900F0DC21AA698E3E /* CodeSignature.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6E172F64490A209AFD33459 /* CodeSignature.swift */; };
 		7F5D623C026EF82986928BDF /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DBF652ECACE4D1C2472A67A9 /* SettingsView.swift */; };
 		83076F6A0B6A8965F6F0635B /* AgentActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51175D85FDD2E5F90E3B97F4 /* AgentActivity.swift */; };
 		872859845516FBD5CC9945B3 /* HelperProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 074DC133660D00D61E406063 /* HelperProtocol.swift */; };
@@ -37,8 +39,10 @@
 		C919CEF724C8BE6DFDEE039E /* AwakeModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3B4DAF49D2BAA777AA16AE6 /* AwakeModel.swift */; };
 		DA1A0142393F3589CB723193 /* PowerSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 527AE3CE184477CC05F86F6F /* PowerSettings.swift */; };
 		E5230D04753F18A06308AB65 /* ProcessSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD7811256C829A5CE26D7226 /* ProcessSnapshot.swift */; };
+		E5BAA40D456973B4D9586C58 /* Log.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7523F5E477DF9D67BFA30DA /* Log.swift */; };
 		F22D1D2AA1DA8F9A873508E9 /* AgentIntegrations in Resources */ = {isa = PBXBuildFile; fileRef = 43B6A667C82B63A48EB82841 /* AgentIntegrations */; };
 		FDE8EE02FBA7E6A7DCE905EE /* menubar.png in Resources */ = {isa = PBXBuildFile; fileRef = 8328160A4AADFBB79EA96C96 /* menubar.png */; };
+		FEF22BE4D73B591F3CF7FD0E /* CodeSignature.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6E172F64490A209AFD33459 /* CodeSignature.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -76,7 +80,9 @@
 		90F32782C68EA4831CA7A5C2 /* AgentIntegrationInstaller.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentIntegrationInstaller.swift; sourceTree = "<group>"; };
 		9359DBA2BBB1A3304B4F7824 /* AutomationRules.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutomationRules.swift; sourceTree = "<group>"; };
 		A6C29501768753A610ADB98B /* KeepAwakeSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeepAwakeSession.swift; sourceTree = "<group>"; };
+		A7523F5E477DF9D67BFA30DA /* Log.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Log.swift; sourceTree = "<group>"; };
 		B5E3669A4FC7DD4C1EB854B2 /* MenuBarIcon.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarIcon.swift; sourceTree = "<group>"; };
+		B6E172F64490A209AFD33459 /* CodeSignature.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodeSignature.swift; sourceTree = "<group>"; };
 		BB7108C2F25D62F4390BA94D /* CursorHook.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CursorHook.swift; sourceTree = "<group>"; };
 		BD7811256C829A5CE26D7226 /* ProcessSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProcessSnapshot.swift; sourceTree = "<group>"; };
 		C3B4DAF49D2BAA777AA16AE6 /* AwakeModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AwakeModel.swift; sourceTree = "<group>"; };
@@ -85,6 +91,7 @@
 		CE4726F0C4B68F9DFAC229F3 /* ClosedLidDisplay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClosedLidDisplay.swift; sourceTree = "<group>"; };
 		D5466AABC30AE17D4D35DB82 /* AutomaticActivityMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutomaticActivityMonitor.swift; sourceTree = "<group>"; };
 		DBF652ECACE4D1C2472A67A9 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		EFC96166FE565B42E7D6A03E /* ApplicationsFolder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ApplicationsFolder.swift; sourceTree = "<group>"; };
 		F3A078AFD73D1D953DF35B57 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -92,6 +99,7 @@
 		60998685929885F064A26B9F /* Shared */ = {
 			isa = PBXGroup;
 			children = (
+				B6E172F64490A209AFD33459 /* CodeSignature.swift */,
 				074DC133660D00D61E406063 /* HelperProtocol.swift */,
 			);
 			path = Shared;
@@ -100,6 +108,7 @@
 		674E17C43D95CEDC93F6D2A5 /* Ceylon */ = {
 			isa = PBXGroup;
 			children = (
+				EFC96166FE565B42E7D6A03E /* ApplicationsFolder.swift */,
 				D5466AABC30AE17D4D35DB82 /* AutomaticActivityMonitor.swift */,
 				2841A6A5FECD0FCF650CD199 /* AwakeMenu.swift */,
 				C3B4DAF49D2BAA777AA16AE6 /* AwakeModel.swift */,
@@ -109,6 +118,7 @@
 				239C0312880007C466B7BB4C /* HelperClient.swift */,
 				7B85C42585759B7C59B6573A /* Info.plist */,
 				64DB390D3D3D1C947DB50969 /* LidMonitor.swift */,
+				A7523F5E477DF9D67BFA30DA /* Log.swift */,
 				B5E3669A4FC7DD4C1EB854B2 /* MenuBarIcon.swift */,
 				1719AF61BD5F43BF02317829 /* MenuBarLabel.swift */,
 				C4FDE179A00F40771977A984 /* PowerAssertions.swift */,
@@ -280,7 +290,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "set -eu\nmkdir -p \"$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/Library/HelperTools\"\nmkdir -p \"$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/Library/LaunchDaemons\"\ncp \"$BUILT_PRODUCTS_DIR/CeylonHelper\" \"$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/Library/HelperTools/CeylonHelper\"\ncp \"$SRCROOT/Helper/com.ceylon.Ceylon.helper.plist\" \"$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/Library/LaunchDaemons/\"\n";
+			shellScript = "set -eu\nmkdir -p \"$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/Library/HelperTools\"\nmkdir -p \"$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/Library/LaunchDaemons\"\ncp \"$BUILT_PRODUCTS_DIR/CeylonHelper\" \"$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/Library/HelperTools/CeylonHelper\"\ncp \"$SRCROOT/Helper/com.hwxnnn.ceylon.helper.plist\" \"$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/Library/LaunchDaemons/\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
@@ -289,6 +299,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				FEF22BE4D73B591F3CF7FD0E /* CodeSignature.swift in Sources */,
 				5106252647DB08BD14644476 /* HelperProtocol.swift in Sources */,
 				DA1A0142393F3589CB723193 /* PowerSettings.swift in Sources */,
 				AC93D5C19AE373C8DB38BE38 /* SleepLease.swift in Sources */,
@@ -303,18 +314,21 @@
 				83076F6A0B6A8965F6F0635B /* AgentActivity.swift in Sources */,
 				8C6215C77BBBDA7286F5854D /* AgentIntegrationInstaller.swift in Sources */,
 				9CFE4EBA00A5EE9B6D221DD0 /* AgentSignal.swift in Sources */,
+				0EE5082D827F8DAA8BC95961 /* ApplicationsFolder.swift in Sources */,
 				71210876833A1C054C58CD15 /* AutomaticActivityMonitor.swift in Sources */,
 				1312427FC13EC3BFED679FFF /* AutomationRules.swift in Sources */,
 				B3D830F9F85CE01CD8AFEBBA /* AwakeMenu.swift in Sources */,
 				C919CEF724C8BE6DFDEE039E /* AwakeModel.swift in Sources */,
 				9DAA4EA18AE0B0CA3DFB30C4 /* CeylonApp.swift in Sources */,
 				4D9B04235E08A241C2D04991 /* ClosedLidDisplay.swift in Sources */,
+				73255CA900F0DC21AA698E3E /* CodeSignature.swift in Sources */,
 				9958242498D952A599495725 /* CursorHook.swift in Sources */,
 				48EC26069861FFB8C9A14A8D /* DisplayBrightness.swift in Sources */,
 				191FFE115BBBD3FE919FA554 /* HelperClient.swift in Sources */,
 				872859845516FBD5CC9945B3 /* HelperProtocol.swift in Sources */,
 				4E30022580F053C145FA4B8F /* KeepAwakeSession.swift in Sources */,
 				168A0FAFAE351701A9786CDC /* LidMonitor.swift in Sources */,
+				E5BAA40D456973B4D9586C58 /* Log.swift in Sources */,
 				0BA426F8BF18DFDF686FD120 /* MenuBarIcon.swift in Sources */,
 				C65E02822496BF3E2762C4E2 /* MenuBarLabel.swift in Sources */,
 				3F42A5598B638A5631F8D685 /* PowerAssertions.swift in Sources */,
@@ -417,7 +431,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.ceylon.Ceylon;
+				PRODUCT_BUNDLE_IDENTIFIER = com.hwxnnn.ceylon;
 				SDKROOT = macosx;
 			};
 			name = Debug;
@@ -432,7 +446,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.ceylon.Ceylon;
+				PRODUCT_BUNDLE_IDENTIFIER = com.hwxnnn.ceylon;
 				SDKROOT = macosx;
 			};
 			name = Release;
@@ -442,11 +456,12 @@
 			buildSettings = {
 				COMBINE_HIDPI_IMAGES = YES;
 				CREATE_INFOPLIST_SECTION_IN_BINARY = YES;
+				INFOPLIST_FILE = Helper/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.ceylon.Ceylon.helper;
+				PRODUCT_BUNDLE_IDENTIFIER = com.hwxnnn.ceylon.helper;
 				SDKROOT = macosx;
 				SKIP_INSTALL = YES;
 			};
@@ -457,11 +472,12 @@
 			buildSettings = {
 				COMBINE_HIDPI_IMAGES = YES;
 				CREATE_INFOPLIST_SECTION_IN_BINARY = YES;
+				INFOPLIST_FILE = Helper/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.ceylon.Ceylon.helper;
+				PRODUCT_BUNDLE_IDENTIFIER = com.hwxnnn.ceylon.helper;
 				SDKROOT = macosx;
 				SKIP_INSTALL = YES;
 			};

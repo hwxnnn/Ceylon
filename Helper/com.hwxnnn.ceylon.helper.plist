@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key><string>com.hwxnnn.ceylon.helper</string>
+    <key>BundleProgram</key><string>Contents/Library/HelperTools/CeylonHelper</string>
+    <key>AssociatedBundleIdentifiers</key>
+    <array><string>com.hwxnnn.ceylon</string></array>
+    <key>MachServices</key>
+    <dict><key>com.hwxnnn.ceylon.helper</key><true/></dict>
+    <!-- Runs at boot only to restore a journaled sleep setting, then exits when idle.
+         launchd starts it again on demand when the app connects. -->
+    <key>RunAtLoad</key><true/>
+</dict>
+</plist>

@@ -13,63 +13,112 @@ final class HelperClient {
         if status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
     }
 
-    func renew() async throws { try await request(ending: false) }
-    func end() async throws { try await request(ending: true) }
+    func unregister() async throws {
+        disconnect()
+        guard status == .enabled || status == .requiresApproval else { return }
+        try await service.unregister()
+        Log.helper.notice("Unregistered the helper.")
+    }
+
+    func renew() async throws { try await perform { $0.renewLease(reply: $1) } }
+    func end() async throws { try await perform { $0.endLease(reply: $1) } }
 
     func disconnect() {
         connection?.invalidate()
         connection = nil
     }
 
-    private func request(ending: Bool) async throws {
+    private func perform(_ request: @escaping (CeylonHelperProtocol, @escaping (String?) -> Void) -> Void) async throws {
         guard status == .enabled else {
-            throw NSError(domain: "Ceylon.Helper", code: 1, userInfo: [
-                NSLocalizedDescriptionKey: "Allow Ceylon in System Settings → General → Login Items & Extensions, then try again."
-            ])
+            throw Self.error(1, "Allow Ceylon in System Settings → General → Login Items & Extensions, then try again.")
         }
-        if connection == nil {
-            let connection = NSXPCConnection(machServiceName: HelperIdentity.service, options: .privileged)
-            connection.remoteObjectInterface = NSXPCInterface(with: CeylonHelperProtocol.self)
-            connection.resume()
-            self.connection = connection
+        do {
+            try await performOnce(request)
+        } catch where Self.isConnectionFailure(error) {
+            // The helper exits when idle; launchd starts it again for the next connection.
+            Log.helper.info("Helper connection ended; retrying once.")
+            disconnect()
+            try await performOnce(request)
         }
-        guard let connection else { return }
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+    }
+
+    private func performOnce(_ request: @escaping (CeylonHelperProtocol, @escaping (String?) -> Void) -> Void) async throws {
+        let connection = try await verifiedConnection()
+        if let message = try await call(connection, request) { throw Self.error(4, message) }
+    }
+
+    /// Connects to the helper, replacing it first if it isn't the one bundled with this copy of the app.
+    private func verifiedConnection() async throws -> NSXPCConnection {
+        if let connection { return connection }
+        var connection = makeConnection()
+        let bundled = CodeSignature.identity(of: Bundle.main.bundleURL
+            .appendingPathComponent("Contents/Library/HelperTools/CeylonHelper"))
+        if let bundled, let running = try await call(connection, { $0.codeIdentity(reply: $1) }), running != bundled {
+            Log.helper.notice("Replacing an outdated helper.")
+            if let message = try await call(connection, { $0.exitForUpdate(reply: $1) }) {
+                connection.invalidate()
+                throw Self.error(5, message)
+            }
+            connection.invalidate()
+            try await Task.sleep(for: .seconds(1))
+            connection = makeConnection()
+        }
+        self.connection = connection
+        return connection
+    }
+
+    private func makeConnection() -> NSXPCConnection {
+        let connection = NSXPCConnection(machServiceName: HelperIdentity.service, options: .privileged)
+        connection.remoteObjectInterface = NSXPCInterface(with: CeylonHelperProtocol.self)
+        // Only talk to a helper signed by this app's team.
+        if let requirement = HelperIdentity.requirement(identifier: HelperIdentity.helper) {
+            connection.setCodeSigningRequirement(requirement)
+        }
+        connection.resume()
+        return connection
+    }
+
+    private func call(_ connection: NSXPCConnection,
+                      _ request: @escaping (CeylonHelperProtocol, @escaping (String?) -> Void) -> Void) async throws -> String? {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<String?, Error>) in
             let completion = RequestCompletion(continuation)
             // Bound the request even if launchd cannot start the helper.
             DispatchQueue.main.asyncAfter(deadline: .now() + 8) {
-                completion.finish(NSError(domain: "Ceylon.Helper", code: 2, userInfo: [
-                    NSLocalizedDescriptionKey: "Ceylon’s helper didn’t respond. Check its approval in Login Items & Extensions."
-                ]))
+                completion.finish(.failure(Self.error(2, "Ceylon’s helper didn’t respond. Check its approval in Login Items & Extensions.")))
             }
             let proxy = connection.remoteObjectProxyWithErrorHandler { error in
-                completion.finish(error)
+                completion.finish(.failure(error))
             } as? CeylonHelperProtocol
             guard let proxy else {
-                completion.finish(NSError(domain: "Ceylon.Helper", code: 3))
+                completion.finish(.failure(Self.error(3, "Ceylon couldn’t connect to its helper.")))
                 return
             }
-            let reply: (String?) -> Void = { message in
-                completion.finish(message.map {
-                    NSError(domain: "Ceylon.Helper", code: 4, userInfo: [NSLocalizedDescriptionKey: $0])
-                })
-            }
-            if ending { proxy.endLease(reply: reply) } else { proxy.renewLease(reply: reply) }
+            request(proxy) { completion.finish(.success($0)) }
         }
+    }
+
+    private nonisolated static func isConnectionFailure(_ error: Error) -> Bool {
+        let error = error as NSError
+        return error.domain == NSCocoaErrorDomain &&
+            [CocoaError.Code.xpcConnectionInterrupted.rawValue, CocoaError.Code.xpcConnectionInvalid.rawValue].contains(error.code)
+    }
+
+    private nonisolated static func error(_ code: Int, _ message: String) -> NSError {
+        NSError(domain: "Ceylon.Helper", code: code, userInfo: [NSLocalizedDescriptionKey: message])
     }
 }
 
 private final class RequestCompletion: @unchecked Sendable {
     private let lock = NSLock()
-    private var continuation: CheckedContinuation<Void, Error>?
+    private var continuation: CheckedContinuation<String?, Error>?
 
-    init(_ continuation: CheckedContinuation<Void, Error>) { self.continuation = continuation }
+    init(_ continuation: CheckedContinuation<String?, Error>) { self.continuation = continuation }
 
-    func finish(_ error: Error?) {
+    func finish(_ result: Result<String?, Error>) {
         lock.lock()
         let pending = continuation
         continuation = nil
         lock.unlock()
-        if let error { pending?.resume(throwing: error) } else { pending?.resume() }
+        pending?.resume(with: result)
     }
 }

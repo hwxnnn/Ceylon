@@ -6,19 +6,19 @@ enum CodingAgent: String, Codable, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
+    /// The product name shown in the UI. Desktop and CLI variants share one name.
     var title: String {
         switch self {
-        case .codexDesktop: "Codex · Desktop"
-        case .codexCLI: "Codex · CLI"
-        case .claudeDesktop: "Claude Code · Desktop"
-        case .claudeCLI: "Claude Code · CLI"
-        case .cursorDesktop: "Cursor · Desktop"
-        case .cursorCLI: "Cursor · CLI"
-        case .opencodeDesktop: "OpenCode · Desktop"
-        case .opencodeCLI: "OpenCode · CLI"
-        case .piCLI: "Pi · CLI"
+        case .codexDesktop, .codexCLI: "Codex"
+        case .claudeDesktop, .claudeCLI: "Claude Code"
+        case .cursorDesktop, .cursorCLI: "Cursor"
+        case .opencodeDesktop, .opencodeCLI: "OpenCode"
+        case .piCLI: "Pi"
         }
     }
+
+    /// Variants of the same product produce a single automatic match.
+    var matchID: String { "agent:\(title)" }
 
     var bundleIdentifiers: Set<String> {
         switch self {
@@ -222,8 +222,10 @@ enum AutomationMatcher {
         for rule in configuration.applications where configuration.appsEnabled && rule.isEnabled && openBundles.contains(rule.bundleIdentifier) {
             matches.append(AutomationMatch(id: "app:\(rule.id)", title: rule.name))
         }
-        for agent in CodingAgent.allCases where configuration.agentsEnabled && activeAgents.contains(agent) {
-            matches.append(AutomationMatch(id: "agent:\(agent.rawValue)", title: agent.title))
+        var matchedAgents = Set<String>()
+        for agent in CodingAgent.allCases where configuration.agentsEnabled && activeAgents.contains(agent) &&
+            matchedAgents.insert(agent.matchID).inserted {
+            matches.append(AutomationMatch(id: agent.matchID, title: agent.title))
         }
 
         for rule in configuration.commands where configuration.commandsEnabled && rule.isEnabled && processes.contains(where: { $0.matches(command: rule.command) }) {

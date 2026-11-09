@@ -146,6 +146,9 @@ final class AgentSignalTests: XCTestCase {
         try FileManager.default.createDirectory(at: cursor.deletingLastPathComponent(), withIntermediateDirectories: true)
         let original = Data(#"{"version":1,"hooks":{"stop":[{"command":"keep-me"}]}}"#.utf8)
         try original.write(to: cursor)
+        for folder in ["opencode", "pi"] {
+            try FileManager.default.createDirectory(at: root.appendingPathComponent(folder), withIntermediateDirectories: true)
+        }
         let installer = AgentIntegrationInstaller(home: root, resources: resources,
             executable: URL(fileURLWithPath: "/Applications/Ceylon.app/Contents/MacOS/Ceylon"),
             environment: ["OPENCODE_CONFIG_DIR": root.appendingPathComponent("opencode").path,
@@ -155,6 +158,46 @@ final class AgentSignalTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: root.appendingPathComponent("opencode/plugins/ceylon-activity.js").path))
         XCTAssertTrue(FileManager.default.fileExists(atPath: root.appendingPathComponent("pi/extensions/ceylon-activity.js").path))
         XCTAssertEqual(try Data(contentsOf: cursor.appendingPathExtension("ceylon-backup")), original)
+        XCTAssertEqual(Set(installer.installedTools), Set(AgentIntegrationInstaller.Tool.allCases))
+    }
+
+    func testInstallerLeavesAgentsThatAreNotInstalledUntouched() throws {
+        let root = try directory()
+        let resources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("AgentIntegrations")
+        try FileManager.default.createDirectory(at: root.appendingPathComponent(".pi/agent"), withIntermediateDirectories: true)
+        let installer = AgentIntegrationInstaller(home: root, resources: resources,
+            executable: URL(fileURLWithPath: "/Applications/Ceylon.app/Contents/MacOS/Ceylon"))
+        XCTAssertEqual(installer.availableTools, [.pi])
+        try installer.install()
+        XCTAssertEqual(installer.installedTools, [.pi])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent(".cursor").path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent(".config").path))
+    }
+
+    func testUninstallRemovesOnlyCeylonFilesAndHooks() throws {
+        let root = try directory()
+        let resources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("AgentIntegrations")
+        let cursor = root.appendingPathComponent(".cursor/hooks.json")
+        try FileManager.default.createDirectory(at: cursor.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(#"{"version":1,"hooks":{"stop":[{"command":"keep-me"}]}}"#.utf8).write(to: cursor)
+        let pluginFolder = root.appendingPathComponent(".config/opencode/plugins")
+        try FileManager.default.createDirectory(at: pluginFolder, withIntermediateDirectories: true)
+        let otherPlugin = pluginFolder.appendingPathComponent("other.js")
+        try Data("// Someone else's plugin\n".utf8).write(to: otherPlugin)
+        let installer = AgentIntegrationInstaller(home: root, resources: resources,
+            executable: URL(fileURLWithPath: "/Applications/Ceylon.app/Contents/MacOS/Ceylon"))
+        try installer.install()
+        XCTAssertEqual(Set(installer.installedTools), [.cursor, .opencode])
+
+        try installer.uninstall()
+        XCTAssertTrue(installer.installedTools.isEmpty)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: otherPlugin.path))
+        let config = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: cursor)) as? [String: Any])
+        let hooks = try XCTUnwrap(config["hooks"] as? [String: Any])
+        XCTAssertEqual(Array(hooks.keys), ["stop"])
+        XCTAssertEqual((hooks["stop"] as? [[String: Any]])?.compactMap { $0["command"] as? String }, ["keep-me"])
     }
 
     func testInstallerPreservesAnUnownedAdapterFile() throws {
