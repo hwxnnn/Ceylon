@@ -1,0 +1,194 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-09T01:14:50.500893+09:00",
+  "title": "Design System: Ceylon",
+  "extensions": {
+    "native": {
+      "platform": "macOS",
+      "implementation": "Original SwiftUI checkbox Settings with AppKit preferences toolbar; separately updated menu bar panel",
+      "units": "Native logical points; pane dimensions exclude window chrome.",
+      "appearance": "System light/dark appearance; no app-defined accent, palette, font family, radii, shadow, or animation overrides.",
+      "colors": {
+        "textAndSurfaces": "Inherited system defaults",
+        "automationStatus": "SwiftUI .secondary",
+        "errors": "SwiftUI .red"
+      },
+      "typography": {
+        "controlsAndLabels": "Inherited system typography and native control metrics",
+        "panelHeading": "SwiftUI .headline",
+        "status": "Inherited system text with .secondary; timer uses tabular digits",
+        "sessionReadout": "Rounded system type, 26pt state or 34pt countdown, tabular digits; full-unit VoiceOver value"
+      },
+      "layout": {
+        "settingsWidthPoints": 540,
+        "generalHeightPoints": 232,
+        "smartBaseHeightPoints": 620,
+        "advancedHeightPoints": 132,
+        "ruleRowHeightPoints": 28,
+        "menuWidthPoints": 328,
+        "menuInsetPoints": 20,
+        "menuGapPoints": 16,
+        "sessionIndicatorDiameterPoints": 60,
+        "settingsInsetPoints": 28,
+        "settingsRowHeightPoints": 44
+      },
+      "controls": {
+        "toolbar": {
+          "type": "NSToolbar",
+          "style": ".preference",
+          "displayMode": ".iconAndLabel",
+          "sizeMode": ".regular",
+          "customizable": false,
+          "items": [
+            {
+              "label": "General",
+              "symbol": "gearshape"
+            },
+            {
+              "label": "Smart",
+              "symbol": "sparkles"
+            },
+            {
+              "label": "Advanced",
+              "symbol": "slider.horizontal.3"
+            }
+          ],
+          "selection": "Updates pane, selectedItemIdentifier, and window title"
+        },
+        "toggles": "Original checkbox controls in Settings; current menu Automatic Awake switch retained",
+        "pickers": "Native label-hidden release-delay pop-up; original menu duration selector remains separately updated",
+        "ruleLists": "Selectable bordered 72-point Lists with per-rule checkboxes",
+        "commandInput": "Original rounded-border TextField, Name or full path; Return submits; empty input disables Add",
+        "removeButtons": "Remove selected rule; disabled without a selection",
+        "explanations": "SwiftUI .help; approval actions and errors are conditional",
+        "menuAutomation": "Direct Automatic keep-awake switch with status and matches in .help",
+        "menuPanel": {
+          "hierarchy": "Quiet header; rolling session countdown and circular SF Symbol Start/End button; segmented durations; separate Automatic strip",
+          "durations": [
+            "15m",
+            "30m",
+            "1h",
+            "2h",
+            "∞"
+          ],
+          "headerActions": [
+            "More: Settings, Quit Ceylon"
+          ],
+          "conditionalContent": [
+            "Manual deadline",
+            "Automatic source/status",
+            "Cooling status",
+            "Review issue action"
+          ],
+          "manualSession": "Independent of automatic ownership; starting disabled during thermal protection, ending remains available",
+          "motion": "Text entry fades and status/detail crossfades; rolling numeric countdown; Reduce Motion disables transitions and press scaling",
+          "automaticLabel": "Automatic Awake",
+          "idleStatus": "No checking or waiting-for-match subtext"
+        },
+        "settingsSurface": "Original centered checkbox Grid in General; original Apps/Agents/Commands GroupBoxes in Smart; Heat Protection checkbox in Advanced"
+      },
+      "artwork": {
+        "assets": [
+          "Ceylon.icon",
+          "menubar.png"
+        ],
+        "menuBarSizePoints": [
+          24,
+          16.2
+        ],
+        "template": true,
+        "active": "Filled cup face, transparent teabag label with retained outline beyond cup; opacity 1",
+        "idle": "Outlined cup; opacity 0.5",
+        "menuPanel": "SF play.fill / stop.fill in circular session-progress control; supplied cup remains only in the menu bar"
+      },
+      "previewLimit": "HTML below demonstrates semantics with browser-native controls. It does not reproduce AppKit chrome, SF Symbols, system colors, or native font metrics. Source and native window captures are visual authority.",
+      "evidence": [
+        "Ceylon/SettingsView.swift",
+        "Ceylon/SettingsTabs.swift",
+        "Ceylon/SmartSettingsView.swift",
+        "Ceylon/AwakeMenu.swift",
+        "Ceylon/CeylonApp.swift",
+        "Ceylon/MenuBarIcon.swift",
+        "Tools/RenderSettings.swift",
+        "Tools/RenderMenu.swift",
+        "DESIGN.md"
+      ]
+    }
+  },
+  "components": [
+    {
+      "name": "Preferences destinations",
+      "kind": "nav",
+      "description": "Native NSToolbar with General, Smart, and Advanced destinations; selection names the window.",
+      "html": "<nav class=\"ds-preferences\" aria-label=\"Settings\"><button type=\"button\" aria-pressed=\"true\">General</button><button type=\"button\" aria-pressed=\"false\">Smart</button><button type=\"button\" aria-pressed=\"false\">Advanced</button></nav>",
+      "css": ".ds-preferences { display: flex; justify-content: center; }"
+    },
+    {
+      "name": "Switch",
+      "kind": "input",
+      "description": "Small native switch for main settings; per-rule rows retain checkboxes.",
+      "html": "<label><input type=\"checkbox\" role=\"switch\"> Automatic keep-awake</label>",
+      "css": ""
+    },
+    {
+      "name": "Text actions",
+      "kind": "button",
+      "description": "Native actions: Add App in the Apps header, Add beside command entry, and an accessible remove action per saved rule.",
+      "html": "<div class=\"ds-actions\"><button type=\"button\">Add App…</button><button type=\"button\" disabled>Remove</button></div>",
+      "css": ""
+    },
+    {
+      "name": "Command entry",
+      "kind": "input",
+      "description": "Native rounded-border TextField; Return submits and empty input disables Add.",
+      "html": "<div class=\"ds-command\"><input type=\"text\" placeholder=\"Command or full path\" aria-label=\"Command name or full executable path\"><button type=\"button\" disabled>Add</button></div>",
+      "css": ".ds-command { display: flex; gap: 8pt; }"
+    },
+    {
+      "name": "Session duration segments",
+      "kind": "input",
+      "refersTo": "popup",
+      "description": "Native segmented Picker with 15m, 30m, 1h, 2h, and infinity; full accessible duration names.",
+      "html": "<div role=\"group\" aria-label=\"Session duration\"><button>15m</button><button>30m</button><button>1h</button><button>2h</button><button aria-label=\"Until turned off\">∞</button></div>",
+      "css": ""
+    },
+    {
+      "name": "Rule list",
+      "kind": "custom",
+      "refersTo": "rule-list",
+      "description": "Inline per-rule checkboxes and remove actions; the full settings pane scrolls.",
+      "html": "<div class=\"ds-rules\" role=\"list\" aria-label=\"Open apps\"><div role=\"listitem\"><label><input type=\"checkbox\" checked> Xcode</label></div><div role=\"listitem\"><label><input type=\"checkbox\"> Safari</label></div></div>",
+      "css": ""
+    }
+  ],
+  "narrative": {
+    "northStar": "Quiet native macOS controls",
+    "overview": "Original native checkbox preferences restored; current menu bar panel retained.",
+    "keyCharacteristics": [
+      "Native icon-over-label Settings destinations.",
+      "Original compact checkbox forms and bordered selectable rule lists.",
+      "Session-focused menu panel with a countdown and circular SF Symbol session control.",
+      "Direct duration choices and a circular Start/End action.",
+      "Automatic mode in a separate lower strip.",
+      "Explanations in tooltips; conditional status and errors."
+    ],
+    "rules": [
+      {
+        "name": "The System Appearance Rule",
+        "body": "Let macOS resolve control colors, typography, focus, and chrome.",
+        "section": "colors"
+      }
+    ],
+    "dos": [
+      "Preserve original checkbox preferences and native system feedback.",
+      "Preserve original pane sizes and scroll access to conditional content.",
+      "Keep explanations in help and show approval actions only when relevant.",
+      "Preserve supplied cup artwork and independent manual/automatic controls."
+    ],
+    "donts": [
+      "Don't restore segmented tabs, descriptive footers, or decorative glyphs beside headings and rows.",
+      "Don't introduce web font stacks, fixed color palettes, numeric radii, or custom chrome for native controls.",
+      "Don't treat browser sidecar previews as native visual specifications; use source and window captures."
+    ]
+  }
+}

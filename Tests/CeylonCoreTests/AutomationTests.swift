@@ -1,0 +1,264 @@
+import XCTest
+@testable import CeylonCore
+
+final class AutomationTests: XCTestCase {
+    private let now = Date(timeIntervalSince1970: 1_000)
+
+    private func process(_ path: String, arguments: [String] = [], id: Int32 = 20, parent: Int32 = 1) -> RunningProcessInfo {
+        RunningProcessInfo(id: id, parentID: parent, executablePath: path, arguments: arguments)
+    }
+
+    func testAppsMatchByBundleIdentifierAndRespectDisabledRules() {
+        var config = AutomationConfiguration()
+        config.isEnabled = true
+        let rule = ApplicationRule(name: "Downloads", bundleIdentifier: "test.downloads", path: "/old/Downloads.app")
+        config.applications = [rule]
+        let apps = [RunningApplicationInfo(processID: 10, bundleIdentifier: "test.downloads", path: "/new/Downloads.app")]
+        XCTAssertEqual(AutomationMatcher.matches(configuration: config, applications: apps, processes: []).map(\.title), ["Downloads"])
+        config.applications[0].isEnabled = false
+        XCTAssertTrue(AutomationMatcher.matches(configuration: config, applications: apps, processes: []).isEmpty)
+    }
+
+    func testAllRulesAreOffWhenMasterIsDisabled() {
+        var config = AutomationConfiguration()
+        config.commands = [CommandRule(command: "wget")]
+        let apps = [RunningApplicationInfo(processID: 10, bundleIdentifier: "com.openai.codex", path: "/Applications/Codex.app")]
+        XCTAssertTrue(AutomationMatcher.matches(configuration: config, applications: apps,
+                                               processes: [process("/usr/bin/wget")],
+                                               activeAgents: Set(CodingAgent.allCases)).isEmpty)
+    }
+
+    func testExactExecutableNamesAndPathsDoNotMatchArgumentsOrSubstrings() {
+        let download = process("/opt/homebrew/bin/wget", arguments: ["wget", "https://example.test"])
+        XCTAssertTrue(download.matches(command: "wget"))
+        XCTAssertTrue(download.matches(command: "/opt/homebrew/bin/wget"))
+        XCTAssertFalse(download.matches(command: "get"))
+        XCTAssertFalse(download.matches(command: "/usr/bin/wget"))
+        XCTAssertFalse(process("/bin/echo", arguments: ["echo", "wget"]).matches(command: "wget"))
+        XCTAssertFalse(process("/bin/zsh", arguments: ["zsh", "-lc", "wget"]).matches(command: "wget"))
+        XCTAssertFalse(process("/usr/bin/node", arguments: ["node", "-e", "wget"]).matches(command: "wget"))
+        XCTAssertFalse(process("/usr/bin/node", arguments: ["node", "-pe", "wget"]).matches(command: "wget"))
+        XCTAssertFalse(process("/usr/bin/node", arguments: ["node", "--title", "wget", "/tmp/other.js"]).matches(command: "wget"))
+    }
+
+    func testNativeAndNpmCodingAgentsAreRecognized() {
+        XCTAssertEqual(process("/opt/bin/codex", arguments: ["codex"]).codingAgent, .codexCLI)
+        XCTAssertEqual(process("/Users/me/.local/bin/claude", arguments: ["claude"]).codingAgent, .claudeCLI)
+        XCTAssertEqual(process("/Users/me/.local/share/claude/versions/2.1.310", arguments: ["claude"]).codingAgent, .claudeCLI)
+        XCTAssertEqual(process("/usr/bin/node", arguments: ["node", "/npm/@openai/codex/bin/codex.js"]).codingAgent, .codexCLI)
+        XCTAssertEqual(process("/usr/bin/node", arguments: ["node", "/npm/@anthropic-ai/claude-code/cli.js"]).codingAgent, .claudeCLI)
+        XCTAssertNil(process("/usr/bin/node", arguments: ["node", "/another/package/cli.js", "claude"]).codingAgent)
+    }
+
+    func testAppServersAndDesktopChildProcessesDoNotCountAsCLI() {
+        XCTAssertNil(process("/opt/bin/codex", arguments: ["codex", "-c", "key=value", "app-server"]).codingAgent)
+        XCTAssertEqual(process("/opt/bin/codex", arguments: ["codex", "exec", "app-server"]).codingAgent, .codexCLI)
+        var config = AutomationConfiguration()
+        config.isEnabled = true
+        let apps = [RunningApplicationInfo(processID: 10, bundleIdentifier: "com.openai.codex", path: "/Applications/Codex.app")]
+        let processes = [
+            process("/Applications/Codex.app/Contents/Resources/codex", id: 11, parent: 10),
+            process("/bin/helper", id: 12, parent: 10),
+            process("/opt/bin/codex", id: 13, parent: 12)
+        ]
+        XCTAssertTrue(AutomationMatcher.matches(configuration: config, applications: apps, processes: processes).isEmpty)
+        let terminalCLI = process("/opt/bin/codex", id: 25)
+        XCTAssertEqual(AutomationMatcher.matches(configuration: config, applications: apps, processes: processes + [terminalCLI], activeAgents: [.codexCLI]).map(\.title), [CodingAgent.codexCLI.title])
+    }
+
+    func testAllSupportedAgentsAlwaysMatchAlongsideOtherConditions() {
+        var config = AutomationConfiguration()
+        config.isEnabled = true
+        config.commands = [CommandRule(command: "wget")]
+        let apps = [
+            RunningApplicationInfo(processID: 10, bundleIdentifier: "com.openai.codex", path: "/Applications/Codex.app"),
+            RunningApplicationInfo(processID: 11, bundleIdentifier: "com.anthropic.claudefordesktop", path: "/Applications/Claude.app")
+        ]
+        let processes = [process("/opt/bin/codex", id: 21), process("/opt/bin/claude", id: 22), process("/usr/bin/wget", id: 23)]
+        let matches = AutomationMatcher.matches(configuration: config, applications: apps, processes: processes, activeAgents: Set(CodingAgent.allCases))
+        XCTAssertEqual(Set(matches.map(\.title)), Set(CodingAgent.allCases.map(\.title) + ["wget"]))
+    }
+
+    func testCommandValidationRejectsArgumentsAndAcceptsPathsWithSpaces() {
+        XCTAssertEqual(CommandRule.validated(" wget "), "wget")
+        XCTAssertEqual(CommandRule.validated("/Applications/My Tools/wget"), "/Applications/My Tools/wget")
+        for invalid in ["", "wget example.test", "wget;true", "$(wget)", "*wget*", "../wget", "/bin/wget\nfoo"] {
+            XCTAssertNil(CommandRule.validated(invalid), invalid)
+        }
+    }
+
+    func testPreferencesRoundTripPreservesDisabledRules() throws {
+        var config = AutomationConfiguration()
+        config.isEnabled = true
+        config.appsEnabled = false
+        config.agentsEnabled = false
+        config.commandsEnabled = false
+        config.commands = [CommandRule(command: "wget", isEnabled: false)]
+        config.applications = [ApplicationRule(name: "Editor", bundleIdentifier: "test.editor", path: "/Applications/Editor.app")]
+        let data = try JSONEncoder().encode(config)
+        XCTAssertEqual(try JSONDecoder().decode(AutomationConfiguration.self, from: data), config)
+    }
+
+    func testCategoryTogglesSuppressOnlyTheirOwnMatchesAndPreserveRules() {
+        var config = AutomationConfiguration()
+        config.isEnabled = true
+        config.applications = [ApplicationRule(name: "Editor", bundleIdentifier: "test.editor", path: "/Applications/Editor.app")]
+        config.commands = [CommandRule(command: "wget")]
+        let apps = [RunningApplicationInfo(processID: 10, bundleIdentifier: "test.editor", path: "/Applications/Editor.app")]
+        let processes = [process("/opt/bin/wget")]
+        let titles: Set<String> = ["Editor", CodingAgent.codexCLI.title, "wget"]
+        let categories: [(WritableKeyPath<AutomationConfiguration, Bool>, String)] = [
+            (\.appsEnabled, "Editor"), (\.agentsEnabled, CodingAgent.codexCLI.title), (\.commandsEnabled, "wget")
+        ]
+        for (key, title) in categories {
+            var disabled = config
+            disabled[keyPath: key] = false
+            let matches = AutomationMatcher.matches(configuration: disabled, applications: apps,
+                                                      processes: processes, activeAgents: [.codexCLI])
+            XCTAssertEqual(Set(matches.map(\.title)), titles.subtracting([title]))
+            XCTAssertEqual(disabled.applications, config.applications)
+            XCTAssertEqual(disabled.commands, config.commands)
+        }
+    }
+
+    func testDisabledGroupsDoNotRequestProcessOrAgentScanning() {
+        var config = AutomationConfiguration()
+        config.agentsEnabled = false
+        config.commands = [CommandRule(command: "wget")]
+        XCTAssertTrue(config.needsProcessScan)
+        config.commandsEnabled = false
+        XCTAssertFalse(config.needsProcessScan)
+        XCTAssertTrue(config.hasEnabledConditions) // Apps can still match without a process scan.
+        config.appsEnabled = false
+        XCTAssertFalse(config.hasEnabledConditions)
+        config.isEnabled = true
+        XCTAssertTrue(AutomationMatcher.matches(configuration: config, applications: [],
+                                                processes: [process("/opt/bin/wget")],
+                                                activeAgents: Set(CodingAgent.allCases)).isEmpty)
+        config.agentsEnabled = true
+        XCTAssertTrue(config.needsProcessScan)
+    }
+
+    func testLegacyPreferencesEnableAllGroupsWithoutLosingRules() throws {
+        var config = AutomationConfiguration()
+        config.isEnabled = true
+        config.applications = [ApplicationRule(name: "Editor", bundleIdentifier: "test.editor", path: "/Applications/Editor.app")]
+        config.commands = [CommandRule(command: "wget", isEnabled: false)]
+        var legacy = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(config)) as? [String: Any])
+        for field in ["appsEnabled", "agentsEnabled", "commandsEnabled"] { legacy.removeValue(forKey: field) }
+        let decoded = try JSONDecoder().decode(AutomationConfiguration.self,
+                                               from: JSONSerialization.data(withJSONObject: legacy))
+        XCTAssertEqual(decoded, config)
+    }
+
+    func testLegacyAgentSelectionsDoNotRestrictMonitoring() throws {
+        var config = AutomationConfiguration()
+        config.isEnabled = true
+        config.gracePeriod = .fiveMinutes
+        config.commands = [CommandRule(command: "wget", isEnabled: false)]
+        config.applications = [ApplicationRule(name: "Editor", bundleIdentifier: "test.editor", path: "/Applications/Editor.app")]
+        let data = try JSONEncoder().encode(config)
+        var legacy = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        for selected in [[], ["claudeCLI"]] {
+            legacy["agents"] = selected
+            let migrated = try JSONDecoder().decode(AutomationConfiguration.self,
+                                                    from: JSONSerialization.data(withJSONObject: legacy))
+            XCTAssertEqual(migrated, config)
+            let matches = AutomationMatcher.matches(configuration: migrated, applications: [], processes: [],
+                                                      activeAgents: Set(CodingAgent.allCases))
+            XCTAssertEqual(Set(matches.map(\.title)), Set(CodingAgent.allCases.map(\.title)))
+        }
+    }
+
+    func testPreferencesNoLongerStoreAnAgentSelection() throws {
+        let data = try JSONEncoder().encode(AutomationConfiguration())
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertNil(object["agents"])
+    }
+
+    func testGracePeriodDoesNotExtendOnEachPollAndNewMatchCancelsExpiry() {
+        var state = KeepAwakeSession()
+        state.updateAutomatic(hasMatch: true, enabled: true, grace: .thirtySeconds, now: now)
+        state.updateAutomatic(hasMatch: false, enabled: true, grace: .thirtySeconds, now: now.addingTimeInterval(10))
+        state.updateAutomatic(hasMatch: false, enabled: true, grace: .thirtySeconds, now: now.addingTimeInterval(20))
+        XCTAssertTrue(state.isAwake(at: now.addingTimeInterval(39)))
+        XCTAssertFalse(state.isAwake(at: now.addingTimeInterval(40)))
+        state.updateAutomatic(hasMatch: true, enabled: true, grace: .thirtySeconds, now: now.addingTimeInterval(35))
+        XCTAssertNil(state.automaticDeadline)
+        XCTAssertTrue(state.isAwake(at: now.addingTimeInterval(100)))
+    }
+
+    func testManualAndAutomaticSessionsEndIndependently() {
+        var state = KeepAwakeSession()
+        state.setManual(true, duration: .fifteenMinutes, now: now)
+        state.updateAutomatic(hasMatch: true, enabled: true, grace: .immediately, now: now)
+        XCTAssertTrue(state.isAwake(at: now.addingTimeInterval(901)))
+        state.setManual(false, duration: .fifteenMinutes, now: now)
+        XCTAssertTrue(state.isAwake(at: now))
+        state.setManual(true, duration: .indefinitely, now: now)
+        state.updateAutomatic(hasMatch: false, enabled: false, grace: .immediately, now: now)
+        XCTAssertTrue(state.isAwake(at: now.addingTimeInterval(10_000)))
+        state.clear()
+        XCTAssertFalse(state.isAwake(at: now))
+    }
+
+    func testDisablingMasterCancelsGraceAndChangingGraceTakesEffect() {
+        var state = KeepAwakeSession()
+        state.updateAutomatic(hasMatch: true, enabled: true, grace: .fiveMinutes, now: now)
+        state.updateAutomatic(hasMatch: false, enabled: true, grace: .fiveMinutes, now: now)
+        state.updateAutomatic(hasMatch: false, enabled: true, grace: .immediately, now: now.addingTimeInterval(1))
+        XCTAssertFalse(state.isAwake(at: now.addingTimeInterval(1)))
+        state.updateAutomatic(hasMatch: true, enabled: true, grace: .fiveMinutes, now: now)
+        state.updateAutomatic(hasMatch: false, enabled: false, grace: .fiveMinutes, now: now)
+        XCTAssertFalse(state.isAwake(at: now))
+    }
+
+    func testKernelArgumentDecoderStopsBeforeEnvironment() {
+        var count: Int32 = 3
+        var data = Data(bytes: &count, count: MemoryLayout<Int32>.size)
+        data.append(Data("/usr/bin/node\0\0node\0/path/script.js\0\0SECRET=do-not-read\0".utf8))
+        XCTAssertEqual(ProcessSnapshot.decodeArguments(data), ["node", "/path/script.js", ""])
+        XCTAssertEqual(ProcessSnapshot.decodeArguments(Data()), [])
+    }
+
+    func testLiveProcessAppearsAndDisappears() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let binary = directory.appendingPathComponent("ceylon-test-download")
+        try FileManager.default.copyItem(atPath: "/bin/sleep", toPath: binary.path)
+        let child = Process()
+        child.executableURL = binary
+        child.arguments = ["30"]
+        try child.run()
+        defer { if child.isRunning { child.terminate(); child.waitUntilExit() } }
+
+        let running = try ProcessSnapshot.capture()
+        let captured = try XCTUnwrap(running.first { $0.id == child.processIdentifier })
+        XCTAssertTrue(captured.matches(command: "ceylon-test-download"))
+        XCTAssertTrue(captured.matches(command: binary.path))
+        child.terminate()
+        child.waitUntilExit()
+        XCTAssertFalse(try ProcessSnapshot.capture().contains { $0.id == child.processIdentifier })
+    }
+
+    func testLiveCLIExecutableAndKernelArgumentsAreDetected() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        for (name, agent) in [("codex", CodingAgent.codexCLI), ("claude", CodingAgent.claudeCLI)] {
+            let binary = directory.appendingPathComponent(name)
+            try FileManager.default.copyItem(atPath: "/bin/sleep", toPath: binary.path)
+            let child = Process()
+            child.executableURL = binary
+            child.arguments = ["30"]
+            try child.run()
+            defer { if child.isRunning { child.terminate(); child.waitUntilExit() } }
+            let captured = try XCTUnwrap(try ProcessSnapshot.capture().first { $0.id == child.processIdentifier })
+            XCTAssertEqual(captured.codingAgent, agent)
+            XCTAssertEqual(captured.arguments.last, "30")
+            child.terminate()
+            child.waitUntilExit()
+        }
+    }
+}

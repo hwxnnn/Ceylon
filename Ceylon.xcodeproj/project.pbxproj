@@ -1,0 +1,564 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0BA426F8BF18DFDF686FD120 /* MenuBarIcon.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5E3669A4FC7DD4C1EB854B2 /* MenuBarIcon.swift */; };
+		1312427FC13EC3BFED679FFF /* AutomationRules.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9359DBA2BBB1A3304B4F7824 /* AutomationRules.swift */; };
+		168A0FAFAE351701A9786CDC /* LidMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64DB390D3D3D1C947DB50969 /* LidMonitor.swift */; };
+		191FFE115BBBD3FE919FA554 /* HelperClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 239C0312880007C466B7BB4C /* HelperClient.swift */; };
+		2A38690B5BADD4DC8E7D7F92 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3A078AFD73D1D953DF35B57 /* main.swift */; };
+		2B33E790EA8A2526BAF1EB3B /* PowerSourceMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49ECDE006A3F870624C984B8 /* PowerSourceMonitor.swift */; };
+		3F42A5598B638A5631F8D685 /* PowerAssertions.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4FDE179A00F40771977A984 /* PowerAssertions.swift */; };
+		48EC26069861FFB8C9A14A8D /* DisplayBrightness.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8DA96C26BBA7EE04A9FC3B3A /* DisplayBrightness.swift */; };
+		49538D1E5FC160499F62C026 /* SessionDuration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62BB379CD3DAC959EAA53E70 /* SessionDuration.swift */; };
+		4D9B04235E08A241C2D04991 /* ClosedLidDisplay.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE4726F0C4B68F9DFAC229F3 /* ClosedLidDisplay.swift */; };
+		4E30022580F053C145FA4B8F /* KeepAwakeSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6C29501768753A610ADB98B /* KeepAwakeSession.swift */; };
+		509F8FA7BBDECF1CB30A741C /* SmartSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10C1E2D41868A78ABB17B831 /* SmartSettingsView.swift */; };
+		5106252647DB08BD14644476 /* HelperProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 074DC133660D00D61E406063 /* HelperProtocol.swift */; };
+		71210876833A1C054C58CD15 /* AutomaticActivityMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5466AABC30AE17D4D35DB82 /* AutomaticActivityMonitor.swift */; };
+		7F5D623C026EF82986928BDF /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DBF652ECACE4D1C2472A67A9 /* SettingsView.swift */; };
+		83076F6A0B6A8965F6F0635B /* AgentActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51175D85FDD2E5F90E3B97F4 /* AgentActivity.swift */; };
+		872859845516FBD5CC9945B3 /* HelperProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 074DC133660D00D61E406063 /* HelperProtocol.swift */; };
+		8C6215C77BBBDA7286F5854D /* AgentIntegrationInstaller.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90F32782C68EA4831CA7A5C2 /* AgentIntegrationInstaller.swift */; };
+		9958242498D952A599495725 /* CursorHook.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB7108C2F25D62F4390BA94D /* CursorHook.swift */; };
+		9CFE4EBA00A5EE9B6D221DD0 /* AgentSignal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 552282D64CCB794901834E14 /* AgentSignal.swift */; };
+		9DAA4EA18AE0B0CA3DFB30C4 /* CeylonApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2BFC5CE684B5A79633122B9F /* CeylonApp.swift */; };
+		AC93D5C19AE373C8DB38BE38 /* SleepLease.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66CC7FB8F66C440E39271711 /* SleepLease.swift */; };
+		ADEE66ED83A619CDAC0FD6C6 /* SettingsTabs.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6CD634A86E82D0F16C63B181 /* SettingsTabs.swift */; };
+		AEBB1F691DBD67AEDED24EE6 /* PowerProtection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CBF7FA2B0AAAF214E2BE747 /* PowerProtection.swift */; };
+		AF7EF6C009D25CB83EF21AD2 /* Ceylon.icon in Resources */ = {isa = PBXBuildFile; fileRef = 5C88BE97A2922A2650525269 /* Ceylon.icon */; };
+		B3D830F9F85CE01CD8AFEBBA /* AwakeMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2841A6A5FECD0FCF650CD199 /* AwakeMenu.swift */; };
+		C65E02822496BF3E2762C4E2 /* MenuBarLabel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1719AF61BD5F43BF02317829 /* MenuBarLabel.swift */; };
+		C919CEF724C8BE6DFDEE039E /* AwakeModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3B4DAF49D2BAA777AA16AE6 /* AwakeModel.swift */; };
+		DA1A0142393F3589CB723193 /* PowerSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 527AE3CE184477CC05F86F6F /* PowerSettings.swift */; };
+		E5230D04753F18A06308AB65 /* ProcessSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD7811256C829A5CE26D7226 /* ProcessSnapshot.swift */; };
+		F22D1D2AA1DA8F9A873508E9 /* AgentIntegrations in Resources */ = {isa = PBXBuildFile; fileRef = 43B6A667C82B63A48EB82841 /* AgentIntegrations */; };
+		FDE8EE02FBA7E6A7DCE905EE /* menubar.png in Resources */ = {isa = PBXBuildFile; fileRef = 8328160A4AADFBB79EA96C96 /* menubar.png */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		237A410233818A639E3A5637 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = AEF5B333D357B63E0491F0EA /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 0F66293C729188FE2656A1BB;
+			remoteInfo = CeylonHelper;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		074DC133660D00D61E406063 /* HelperProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HelperProtocol.swift; sourceTree = "<group>"; };
+		10C1E2D41868A78ABB17B831 /* SmartSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SmartSettingsView.swift; sourceTree = "<group>"; };
+		1719AF61BD5F43BF02317829 /* MenuBarLabel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarLabel.swift; sourceTree = "<group>"; };
+		239C0312880007C466B7BB4C /* HelperClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HelperClient.swift; sourceTree = "<group>"; };
+		2841A6A5FECD0FCF650CD199 /* AwakeMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AwakeMenu.swift; sourceTree = "<group>"; };
+		2BFC5CE684B5A79633122B9F /* CeylonApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CeylonApp.swift; sourceTree = "<group>"; };
+		43B6A667C82B63A48EB82841 /* AgentIntegrations */ = {isa = PBXFileReference; lastKnownFileType = folder; path = AgentIntegrations; sourceTree = SOURCE_ROOT; };
+		49ECDE006A3F870624C984B8 /* PowerSourceMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PowerSourceMonitor.swift; sourceTree = "<group>"; };
+		4CBF7FA2B0AAAF214E2BE747 /* PowerProtection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PowerProtection.swift; sourceTree = "<group>"; };
+		51175D85FDD2E5F90E3B97F4 /* AgentActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentActivity.swift; sourceTree = "<group>"; };
+		516FD6799AFB1B6C453E6C11 /* Ceylon.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Ceylon.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		527AE3CE184477CC05F86F6F /* PowerSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PowerSettings.swift; sourceTree = "<group>"; };
+		552282D64CCB794901834E14 /* AgentSignal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentSignal.swift; sourceTree = "<group>"; };
+		5C88BE97A2922A2650525269 /* Ceylon.icon */ = {isa = PBXFileReference; lastKnownFileType = wrapper.icon; path = Ceylon.icon; sourceTree = "<group>"; };
+		62BB379CD3DAC959EAA53E70 /* SessionDuration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionDuration.swift; sourceTree = "<group>"; };
+		64DB390D3D3D1C947DB50969 /* LidMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LidMonitor.swift; sourceTree = "<group>"; };
+		66CC7FB8F66C440E39271711 /* SleepLease.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SleepLease.swift; sourceTree = "<group>"; };
+		6CD634A86E82D0F16C63B181 /* SettingsTabs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsTabs.swift; sourceTree = "<group>"; };
+		7B85C42585759B7C59B6573A /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		8328160A4AADFBB79EA96C96 /* menubar.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = menubar.png; sourceTree = "<group>"; };
+		8DA96C26BBA7EE04A9FC3B3A /* DisplayBrightness.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DisplayBrightness.swift; sourceTree = "<group>"; };
+		90F32782C68EA4831CA7A5C2 /* AgentIntegrationInstaller.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentIntegrationInstaller.swift; sourceTree = "<group>"; };
+		9359DBA2BBB1A3304B4F7824 /* AutomationRules.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutomationRules.swift; sourceTree = "<group>"; };
+		A6C29501768753A610ADB98B /* KeepAwakeSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeepAwakeSession.swift; sourceTree = "<group>"; };
+		B5E3669A4FC7DD4C1EB854B2 /* MenuBarIcon.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarIcon.swift; sourceTree = "<group>"; };
+		BB7108C2F25D62F4390BA94D /* CursorHook.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CursorHook.swift; sourceTree = "<group>"; };
+		BD7811256C829A5CE26D7226 /* ProcessSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProcessSnapshot.swift; sourceTree = "<group>"; };
+		C3B4DAF49D2BAA777AA16AE6 /* AwakeModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AwakeModel.swift; sourceTree = "<group>"; };
+		C4FDE179A00F40771977A984 /* PowerAssertions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PowerAssertions.swift; sourceTree = "<group>"; };
+		C887BF8B3BADFF81EA3DC27E /* CeylonHelper */ = {isa = PBXFileReference; includeInIndex = 0; path = CeylonHelper; sourceTree = BUILT_PRODUCTS_DIR; };
+		CE4726F0C4B68F9DFAC229F3 /* ClosedLidDisplay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClosedLidDisplay.swift; sourceTree = "<group>"; };
+		D5466AABC30AE17D4D35DB82 /* AutomaticActivityMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutomaticActivityMonitor.swift; sourceTree = "<group>"; };
+		DBF652ECACE4D1C2472A67A9 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		F3A078AFD73D1D953DF35B57 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		60998685929885F064A26B9F /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				074DC133660D00D61E406063 /* HelperProtocol.swift */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		674E17C43D95CEDC93F6D2A5 /* Ceylon */ = {
+			isa = PBXGroup;
+			children = (
+				D5466AABC30AE17D4D35DB82 /* AutomaticActivityMonitor.swift */,
+				2841A6A5FECD0FCF650CD199 /* AwakeMenu.swift */,
+				C3B4DAF49D2BAA777AA16AE6 /* AwakeModel.swift */,
+				2BFC5CE684B5A79633122B9F /* CeylonApp.swift */,
+				BB7108C2F25D62F4390BA94D /* CursorHook.swift */,
+				8DA96C26BBA7EE04A9FC3B3A /* DisplayBrightness.swift */,
+				239C0312880007C466B7BB4C /* HelperClient.swift */,
+				7B85C42585759B7C59B6573A /* Info.plist */,
+				64DB390D3D3D1C947DB50969 /* LidMonitor.swift */,
+				B5E3669A4FC7DD4C1EB854B2 /* MenuBarIcon.swift */,
+				1719AF61BD5F43BF02317829 /* MenuBarLabel.swift */,
+				C4FDE179A00F40771977A984 /* PowerAssertions.swift */,
+				49ECDE006A3F870624C984B8 /* PowerSourceMonitor.swift */,
+				6CD634A86E82D0F16C63B181 /* SettingsTabs.swift */,
+				DBF652ECACE4D1C2472A67A9 /* SettingsView.swift */,
+				10C1E2D41868A78ABB17B831 /* SmartSettingsView.swift */,
+			);
+			path = Ceylon;
+			sourceTree = "<group>";
+		};
+		6EF6DB7D2D3C37957BE0032D /* Helper */ = {
+			isa = PBXGroup;
+			children = (
+				F3A078AFD73D1D953DF35B57 /* main.swift */,
+				527AE3CE184477CC05F86F6F /* PowerSettings.swift */,
+			);
+			path = Helper;
+			sourceTree = "<group>";
+		};
+		A1B9F571B59C6676B9031C23 /* CeylonCore */ = {
+			isa = PBXGroup;
+			children = (
+				51175D85FDD2E5F90E3B97F4 /* AgentActivity.swift */,
+				90F32782C68EA4831CA7A5C2 /* AgentIntegrationInstaller.swift */,
+				552282D64CCB794901834E14 /* AgentSignal.swift */,
+				9359DBA2BBB1A3304B4F7824 /* AutomationRules.swift */,
+				CE4726F0C4B68F9DFAC229F3 /* ClosedLidDisplay.swift */,
+				A6C29501768753A610ADB98B /* KeepAwakeSession.swift */,
+				4CBF7FA2B0AAAF214E2BE747 /* PowerProtection.swift */,
+				BD7811256C829A5CE26D7226 /* ProcessSnapshot.swift */,
+				62BB379CD3DAC959EAA53E70 /* SessionDuration.swift */,
+				66CC7FB8F66C440E39271711 /* SleepLease.swift */,
+			);
+			name = CeylonCore;
+			path = Sources/CeylonCore;
+			sourceTree = "<group>";
+		};
+		C46FB878E6EEEC22917078A1 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				516FD6799AFB1B6C453E6C11 /* Ceylon.app */,
+				C887BF8B3BADFF81EA3DC27E /* CeylonHelper */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		DA753AD82B76A68E6DD94B41 = {
+			isa = PBXGroup;
+			children = (
+				43B6A667C82B63A48EB82841 /* AgentIntegrations */,
+				5C88BE97A2922A2650525269 /* Ceylon.icon */,
+				8328160A4AADFBB79EA96C96 /* menubar.png */,
+				674E17C43D95CEDC93F6D2A5 /* Ceylon */,
+				A1B9F571B59C6676B9031C23 /* CeylonCore */,
+				6EF6DB7D2D3C37957BE0032D /* Helper */,
+				60998685929885F064A26B9F /* Shared */,
+				C46FB878E6EEEC22917078A1 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		0F66293C729188FE2656A1BB /* CeylonHelper */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 895E60207BE5A83D17C1F530 /* Build configuration list for PBXNativeTarget "CeylonHelper" */;
+			buildPhases = (
+				426E272E7E7471472F2EE2E2 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = CeylonHelper;
+			packageProductDependencies = (
+			);
+			productName = CeylonHelper;
+			productReference = C887BF8B3BADFF81EA3DC27E /* CeylonHelper */;
+			productType = "com.apple.product-type.tool";
+		};
+		C448426CB0D45D42C9DB2450 /* Ceylon */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 4B395CD5C6C034BAD7C66882 /* Build configuration list for PBXNativeTarget "Ceylon" */;
+			buildPhases = (
+				803F7407717186138C6E6737 /* Sources */,
+				2873988A9B7A43748D9FC4AD /* Resources */,
+				6C4C8D8A35DA2D78C65C785A /* Embed helper */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				7612F9BE53AF09C1664DFF80 /* PBXTargetDependency */,
+			);
+			name = Ceylon;
+			packageProductDependencies = (
+			);
+			productName = Ceylon;
+			productReference = 516FD6799AFB1B6C453E6C11 /* Ceylon.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		AEF5B333D357B63E0491F0EA /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					0F66293C729188FE2656A1BB = {
+						DevelopmentTeam = 867PL24QLQ;
+						ProvisioningStyle = Automatic;
+					};
+					C448426CB0D45D42C9DB2450 = {
+						DevelopmentTeam = 867PL24QLQ;
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 0FA756A8CE8E94D512B596C3 /* Build configuration list for PBXProject "Ceylon" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = DA753AD82B76A68E6DD94B41;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = C46FB878E6EEEC22917078A1 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				C448426CB0D45D42C9DB2450 /* Ceylon */,
+				0F66293C729188FE2656A1BB /* CeylonHelper */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		2873988A9B7A43748D9FC4AD /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F22D1D2AA1DA8F9A873508E9 /* AgentIntegrations in Resources */,
+				AF7EF6C009D25CB83EF21AD2 /* Ceylon.icon in Resources */,
+				FDE8EE02FBA7E6A7DCE905EE /* menubar.png in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		6C4C8D8A35DA2D78C65C785A /* Embed helper */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Embed helper";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -eu\nmkdir -p \"$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/Library/HelperTools\"\nmkdir -p \"$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/Library/LaunchDaemons\"\ncp \"$BUILT_PRODUCTS_DIR/CeylonHelper\" \"$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/Library/HelperTools/CeylonHelper\"\ncp \"$SRCROOT/Helper/com.ceylon.Ceylon.helper.plist\" \"$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/Library/LaunchDaemons/\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		426E272E7E7471472F2EE2E2 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5106252647DB08BD14644476 /* HelperProtocol.swift in Sources */,
+				DA1A0142393F3589CB723193 /* PowerSettings.swift in Sources */,
+				AC93D5C19AE373C8DB38BE38 /* SleepLease.swift in Sources */,
+				2A38690B5BADD4DC8E7D7F92 /* main.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		803F7407717186138C6E6737 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				83076F6A0B6A8965F6F0635B /* AgentActivity.swift in Sources */,
+				8C6215C77BBBDA7286F5854D /* AgentIntegrationInstaller.swift in Sources */,
+				9CFE4EBA00A5EE9B6D221DD0 /* AgentSignal.swift in Sources */,
+				71210876833A1C054C58CD15 /* AutomaticActivityMonitor.swift in Sources */,
+				1312427FC13EC3BFED679FFF /* AutomationRules.swift in Sources */,
+				B3D830F9F85CE01CD8AFEBBA /* AwakeMenu.swift in Sources */,
+				C919CEF724C8BE6DFDEE039E /* AwakeModel.swift in Sources */,
+				9DAA4EA18AE0B0CA3DFB30C4 /* CeylonApp.swift in Sources */,
+				4D9B04235E08A241C2D04991 /* ClosedLidDisplay.swift in Sources */,
+				9958242498D952A599495725 /* CursorHook.swift in Sources */,
+				48EC26069861FFB8C9A14A8D /* DisplayBrightness.swift in Sources */,
+				191FFE115BBBD3FE919FA554 /* HelperClient.swift in Sources */,
+				872859845516FBD5CC9945B3 /* HelperProtocol.swift in Sources */,
+				4E30022580F053C145FA4B8F /* KeepAwakeSession.swift in Sources */,
+				168A0FAFAE351701A9786CDC /* LidMonitor.swift in Sources */,
+				0BA426F8BF18DFDF686FD120 /* MenuBarIcon.swift in Sources */,
+				C65E02822496BF3E2762C4E2 /* MenuBarLabel.swift in Sources */,
+				3F42A5598B638A5631F8D685 /* PowerAssertions.swift in Sources */,
+				AEBB1F691DBD67AEDED24EE6 /* PowerProtection.swift in Sources */,
+				2B33E790EA8A2526BAF1EB3B /* PowerSourceMonitor.swift in Sources */,
+				E5230D04753F18A06308AB65 /* ProcessSnapshot.swift in Sources */,
+				49538D1E5FC160499F62C026 /* SessionDuration.swift in Sources */,
+				ADEE66ED83A619CDAC0FD6C6 /* SettingsTabs.swift in Sources */,
+				7F5D623C026EF82986928BDF /* SettingsView.swift in Sources */,
+				509F8FA7BBDECF1CB30A741C /* SmartSettingsView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		7612F9BE53AF09C1664DFF80 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 0F66293C729188FE2656A1BB /* CeylonHelper */;
+			targetProxy = 237A410233818A639E3A5637 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		1E692163B9A77234BCA660A0 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = 867PL24QLQ;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 1.0.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		3219B647C878FF82DDC01C70 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = Ceylon;
+				COMBINE_HIDPI_IMAGES = YES;
+				INFOPLIST_FILE = Ceylon/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.ceylon.Ceylon;
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+		A4DEF2B53766790241F9383C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = Ceylon;
+				COMBINE_HIDPI_IMAGES = YES;
+				INFOPLIST_FILE = Ceylon/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.ceylon.Ceylon;
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+		A8681C441E975A3D7945F1DF /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				COMBINE_HIDPI_IMAGES = YES;
+				CREATE_INFOPLIST_SECTION_IN_BINARY = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.ceylon.Ceylon.helper;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
+		};
+		EC092BA7550812AAE831C502 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				COMBINE_HIDPI_IMAGES = YES;
+				CREATE_INFOPLIST_SECTION_IN_BINARY = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.ceylon.Ceylon.helper;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+			};
+			name = Release;
+		};
+		F885FCEB6394F19639A43454 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = 867PL24QLQ;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 1.0.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		0FA756A8CE8E94D512B596C3 /* Build configuration list for PBXProject "Ceylon" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				1E692163B9A77234BCA660A0 /* Debug */,
+				F885FCEB6394F19639A43454 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		4B395CD5C6C034BAD7C66882 /* Build configuration list for PBXNativeTarget "Ceylon" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				3219B647C878FF82DDC01C70 /* Debug */,
+				A4DEF2B53766790241F9383C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		895E60207BE5A83D17C1F530 /* Build configuration list for PBXNativeTarget "CeylonHelper" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A8681C441E975A3D7945F1DF /* Debug */,
+				EC092BA7550812AAE831C502 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = AEF5B333D357B63E0491F0EA /* Project object */;
+}

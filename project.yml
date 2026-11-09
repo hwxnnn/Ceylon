@@ -1,0 +1,80 @@
+name: Ceylon
+options:
+  bundleIdPrefix: com.ceylon
+  deploymentTarget:
+    macOS: "14.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MACOSX_DEPLOYMENT_TARGET: "14.0"
+    DEVELOPMENT_TEAM: 867PL24QLQ
+    CODE_SIGN_STYLE: Automatic
+    ENABLE_HARDENED_RUNTIME: YES
+    MARKETING_VERSION: 1.0.0
+    CURRENT_PROJECT_VERSION: 1
+targets:
+  Ceylon:
+    type: application
+    platform: macOS
+    sources:
+      - path: Ceylon
+      - path: Shared/HelperProtocol.swift
+      - path: Sources/CeylonCore/SessionDuration.swift
+      - path: Sources/CeylonCore/PowerProtection.swift
+      - path: Sources/CeylonCore/AutomationRules.swift
+      - path: Sources/CeylonCore/KeepAwakeSession.swift
+      - path: Sources/CeylonCore/ClosedLidDisplay.swift
+      - path: Sources/CeylonCore/ProcessSnapshot.swift
+      - path: Sources/CeylonCore/AgentActivity.swift
+      - path: Sources/CeylonCore/AgentSignal.swift
+      - path: Sources/CeylonCore/AgentIntegrationInstaller.swift
+      - path: AgentIntegrations
+        type: folder
+        buildPhase: resources
+      - path: Ceylon.icon
+      - path: menubar.png
+        buildPhase: resources
+    info:
+      path: Ceylon/Info.plist
+      properties:
+        CFBundleDisplayName: Ceylon
+        LSUIElement: true
+        LSApplicationCategoryType: public.app-category.utilities
+        NSHumanReadableCopyright: "Copyright © 2026"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ceylon.Ceylon
+        ASSETCATALOG_COMPILER_APPICON_NAME: Ceylon
+        COMBINE_HIDPI_IMAGES: YES
+    dependencies:
+      - target: CeylonHelper
+        embed: false
+    postBuildScripts:
+      - name: Embed helper
+        script: |
+          set -eu
+          mkdir -p "$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/Library/HelperTools"
+          mkdir -p "$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/Library/LaunchDaemons"
+          cp "$BUILT_PRODUCTS_DIR/CeylonHelper" "$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/Library/HelperTools/CeylonHelper"
+          cp "$SRCROOT/Helper/com.ceylon.Ceylon.helper.plist" "$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/Library/LaunchDaemons/"
+        basedOnDependencyAnalysis: false
+  CeylonHelper:
+    type: tool
+    platform: macOS
+    sources:
+      - path: Helper
+        excludes: ["*.plist"]
+      - path: Shared/HelperProtocol.swift
+      - path: Sources/CeylonCore/SleepLease.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ceylon.Ceylon.helper
+        SKIP_INSTALL: YES
+        CREATE_INFOPLIST_SECTION_IN_BINARY: YES
+schemes:
+  Ceylon:
+    build:
+      targets:
+        Ceylon: all
+    run:
+      config: Debug
