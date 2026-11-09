@@ -192,6 +192,10 @@ final class AwakeModel: ObservableObject {
             hasCheckedAutomation = true
             switch result {
             case .success(let matches):
+                if matches.map(\.id) != automaticMatches.map(\.id) {
+                    let summary = matches.isEmpty ? "none" : matches.map(\.logDescription).joined(separator: ", ")
+                    Log.automation.notice("Automatic matches: \(summary, privacy: .public)")
+                }
                 automaticMonitoringError = nil
                 automaticMatches = matches
                 updateAutomaticSession()
@@ -208,6 +212,9 @@ final class AwakeModel: ObservableObject {
     }
 
     func setAwake(_ enabled: Bool) {
+        if enabled || isManuallyAwake {
+            Log.power.notice("Manual session \(enabled ? "started" : "ended", privacy: .public): \(self.duration.title, privacy: .public)")
+        }
         session.setManual(enabled, duration: duration, now: Date())
         deadline = session.manualDeadline
         scheduleExpiry()
@@ -517,8 +524,10 @@ final class AwakeModel: ObservableObject {
                         mayHaveLease = false
                         // Let the helper exit while idle; it restarts on demand.
                         helper.disconnect()
+                        sleepIfLidClosed()
                     }
                 } catch {
+                    let wasEnding = !desired && mayHaveLease
                     helper.disconnect() // Helper also restores on disconnect or lease expiry.
                     mayHaveLease = false
                     if desired {
@@ -527,10 +536,26 @@ final class AwakeModel: ObservableObject {
                         try? updateDisplayState()
                     }
                     errorMessage = error.localizedDescription
+                    if wasEnding {
+                        // The helper restores the sleep setting as soon as the connection closes.
+                        try? await Task.sleep(for: .seconds(1))
+                        sleepIfLidClosed()
+                    }
                 }
                 if observedRevision == revision { break }
             } while true
             reconcileTask = nil
         }
+    }
+
+    /// macOS sleeps when the lid closes, but not again when a closed-lid hold ends with the lid already shut.
+    /// The display Ceylon kept awake would then stay on, and with display sleep set to Never the Mac would
+    /// stay awake and unlocked indefinitely. Finish what closing the lid started.
+    private func sleepIfLidClosed() {
+        guard !isShuttingDown, !(isAwake && closedLidEnabled),
+              let lidMonitor, lidMonitor.isClosed, lidMonitor.closingCausesSleep else { return }
+        Log.power.notice("Closed-lid keep-awake ended with the lid shut; putting the Mac to sleep.")
+        do { try PowerAssertions.sleepSystem() }
+        catch { errorMessage = error.localizedDescription }
     }
 }

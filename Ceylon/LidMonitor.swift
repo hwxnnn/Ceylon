@@ -33,6 +33,17 @@ final class LidMonitor {
         Task { @MainActor [changed] in changed(closed) }
     }
 
+    /// The lid state read directly from the power-management root domain.
+    var isClosed: Bool { property("AppleClamshellState") ?? false }
+
+    /// Whether macOS would sleep if the lid closed now. False in clamshell mode with an external display.
+    var closingCausesSleep: Bool { property("AppleClamshellCausesSleep") ?? false }
+
+    private func property(_ name: String) -> Bool? {
+        guard root != 0 else { return nil }
+        return IORegistryEntryCreateCFProperty(root, name as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue() as? Bool
+    }
+
     deinit {
         if notification != 0 { IOObjectRelease(notification) }
         if let port { IONotificationPortDestroy(port) }

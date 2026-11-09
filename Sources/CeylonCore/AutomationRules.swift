@@ -209,6 +209,10 @@ struct RunningProcessInfo {
 struct AutomationMatch: Identifiable, Equatable {
     let id: String
     let title: String
+    /// What matched, for diagnostics: an app's bundle identifier or a command's process.
+    var detail: String?
+
+    var logDescription: String { detail.map { "\(title) [\($0)]" } ?? title }
 }
 
 enum AutomationMatcher {
@@ -220,7 +224,7 @@ enum AutomationMatcher {
         let openBundles = Set(applications.map(\.bundleIdentifier))
 
         for rule in configuration.applications where configuration.appsEnabled && rule.isEnabled && openBundles.contains(rule.bundleIdentifier) {
-            matches.append(AutomationMatch(id: "app:\(rule.id)", title: rule.name))
+            matches.append(AutomationMatch(id: "app:\(rule.id)", title: rule.name, detail: rule.bundleIdentifier))
         }
         var matchedAgents = Set<String>()
         for agent in CodingAgent.allCases where configuration.agentsEnabled && activeAgents.contains(agent) &&
@@ -228,8 +232,10 @@ enum AutomationMatcher {
             matches.append(AutomationMatch(id: agent.matchID, title: agent.title))
         }
 
-        for rule in configuration.commands where configuration.commandsEnabled && rule.isEnabled && processes.contains(where: { $0.matches(command: rule.command) }) {
-            matches.append(AutomationMatch(id: "command:\(rule.id)", title: rule.command))
+        for rule in configuration.commands where configuration.commandsEnabled && rule.isEnabled {
+            guard let process = processes.first(where: { $0.matches(command: rule.command) }) else { continue }
+            matches.append(AutomationMatch(id: "command:\(rule.id)", title: rule.command,
+                                           detail: "pid \(process.id) \(process.executablePath), parent pid \(process.parentID)"))
         }
         return matches
     }

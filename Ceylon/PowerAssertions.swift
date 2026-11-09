@@ -48,6 +48,21 @@ final class PowerAssertions {
         if system != 0 { IOPMAssertionRelease(system); system = 0 }
     }
 
+    /// Asks macOS to sleep now, as closing the lid would. The console user may request this.
+    static func sleepSystem() throws {
+        let port = IOPMFindPowerManagement(kIOMainPortDefault)
+        guard port != 0 else { throw sleepFailure(kIOReturnNotFound) }
+        defer { IOServiceClose(port) }
+        let result = IOPMSleepSystem(port)
+        guard result == kIOReturnSuccess else { throw sleepFailure(result) }
+    }
+
+    private static func sleepFailure(_ code: IOReturn) -> Error {
+        NSError(domain: "Ceylon.Power", code: Int(code), userInfo: [
+            NSLocalizedDescriptionKey: "Keep-awake ended with the lid closed, but macOS didn’t go to sleep."
+        ])
+    }
+
     private func make(type: String, reason: String) throws -> IOPMAssertionID {
         var assertion: IOPMAssertionID = 0
         let result = IOPMAssertionCreateWithName(type as CFString,
