@@ -10,6 +10,10 @@ final class AwakeModel: ObservableObject {
         didSet { if let errorMessage { Log.app.error("\(errorMessage, privacy: .public)") } }
     }
     @Published private(set) var closedLidEnabled = false
+    @Published private var confirmedLeaseUntil: TimeInterval?
+    var waitingForLidProtection: Bool {
+        isAwake && closedLidEnabled && (confirmedLeaseUntil ?? 0) <= ProcessInfo.processInfo.systemUptime
+    }
     @Published private(set) var helperStatus = SMAppService.Status.notRegistered
     @Published private(set) var launchAtLogin = false
     @Published private(set) var automaticMatches: [AutomationMatch] = []
@@ -31,8 +35,9 @@ final class AwakeModel: ObservableObject {
         }
     }
 
+    var hasActiveSession: Bool { session.duration != nil }
     var isManuallyAwake: Bool { session.isManual }
-    var isAutomaticallyAwake: Bool { session.isAutomatic(at: Date()) }
+    var isAutoSession: Bool { session.isAutomatic }
     var isHeatProtectionActive: Bool {
         guard heatProtectionEnabled else { return false }
         switch thermalState {
@@ -48,29 +53,26 @@ final class AwakeModel: ObservableObject {
                                      lowBatteryThreshold: lowBatteryThreshold).pauseReason(for: powerSource)
     }
     var automationStatus: String {
-        if !automation.isEnabled { return "Off" }
+        if !isAutoSession { return "Off" }
         if !automation.hasEnabledConditions { return "No conditions enabled" }
         if let pauseReason { return pauseReason.automationStatus }
-        if automaticMonitoringError != nil { return "Monitoring unavailable" }
+        if automaticMonitoringError != nil { return "Process monitoring unavailable" }
         if !hasCheckedAutomation { return "Checking…" }
         if !automaticMatches.isEmpty { return isAwake ? "Keeping awake" : "Unable to keep awake" }
-        if isAutomaticallyAwake { return "Waiting to allow sleep" }
-        return "Watching for a match"
+        if session.isAutomatic(at: Date()) { return "Waiting to allow sleep" }
+        return "Waiting for a match"
     }
 
     @Published var duration: SessionDuration {
         didSet {
             defaults.set(duration.rawValue, forKey: "duration")
-            if isManuallyAwake { setAwake(true) }
+            if hasActiveSession && duration != oldValue { setAwake(true) }
         }
     }
     @Published var keepDisplayOn: Bool {
         didSet {
             defaults.set(keepDisplayOn, forKey: "keepDisplayOn")
-            if isAwake {
-                do { try updateDisplayState() }
-                catch { errorMessage = error.localizedDescription }
-            }
+            if isAwake { updateDisplayState() }
         }
     }
     @Published var heatProtectionEnabled: Bool {
@@ -111,7 +113,7 @@ final class AwakeModel: ObservableObject {
     private let activityMonitor = AutomaticActivityMonitor()
     private let assertions = PowerAssertions()
     private let lidDisplay: ClosedLidDisplay
-    private let helper = HelperClient()
+    private let helper: ClosedLidHelper
     private var timer: AnyCancellable?
     private var activation: AnyCancellable?
     private var wake: AnyCancellable?
@@ -121,6 +123,10 @@ final class AwakeModel: ObservableObject {
     private var reconcileTask: Task<Void, Never>?
     private var revision = 0
     private var mayHaveLease = false
+    private var hadConfirmedLease = false
+    private var leaseError: String?
+    private var displayError: String?
+    private var processScanFailedAt: TimeInterval?
     private var pendingLidApproval = false
     private var expiryTask: Task<Void, Never>?
     private var lidMonitor: LidMonitor?
@@ -130,12 +136,14 @@ final class AwakeModel: ObservableObject {
     private(set) var hasShutDown = false
 
     init(defaults: UserDefaults = .standard, monitorAutomatically: Bool = true,
+         helper: ClosedLidHelper? = nil, display: DisplayBrightness = BuiltInDisplayBrightness(),
          thermalStateProvider: @escaping () -> ProcessInfo.ThermalState = { ProcessInfo.processInfo.thermalState },
          powerSourceProvider: @escaping () -> PowerSourceState = { PowerSourceMonitor.currentState() }) {
+        self.helper = helper ?? HelperClient()
         self.defaults = defaults
         self.thermalStateProvider = thermalStateProvider
         self.powerSourceProvider = powerSourceProvider
-        lidDisplay = ClosedLidDisplay(display: BuiltInDisplayBrightness(), defaults: defaults)
+        lidDisplay = ClosedLidDisplay(display: display, defaults: defaults)
         // Reading the state before subscribing enables macOS thermal notifications.
         thermalState = thermalStateProvider()
         heatProtectionEnabled = defaults.bool(forKey: "heatProtectionEnabled")
@@ -168,8 +176,7 @@ final class AwakeModel: ObservableObject {
         lidMonitor = LidMonitor { [weak self] closed in
             guard let self else { return }
             isLidClosed = closed
-            do { try updateDisplayState() }
-            catch { errorMessage = error.localizedDescription }
+            updateDisplayState()
         }
         timer = Timer.publish(every: 10, on: .main, in: .common).autoconnect().sink { [weak self] _ in
             self?.tick()
@@ -187,38 +194,56 @@ final class AwakeModel: ObservableObject {
                 guard let self, endSessionOnSleep, isManuallyAwake else { return }
                 setAwake(false)
             }
-        activityMonitor.onUpdate = { [weak self] result in
-            guard let self, !isShuttingDown else { return }
-            hasCheckedAutomation = true
-            switch result {
-            case .success(let matches):
-                if matches.map(\.id) != automaticMatches.map(\.id) {
-                    let summary = matches.isEmpty ? "none" : matches.map(\.logDescription).joined(separator: ", ")
-                    Log.automation.notice("Automatic matches: \(summary, privacy: .public)")
-                }
-                automaticMonitoringError = nil
-                automaticMatches = matches
-                updateAutomaticSession()
-            case .failure(let error):
-                Log.automation.error("Monitoring failed: \(error.localizedDescription, privacy: .public)")
-                automaticMonitoringError = error.localizedDescription
-                automaticMatches = []
-                session.updateAutomatic(hasMatch: false, enabled: false, grace: .immediately, now: Date())
-                scheduleAutomaticExpiry()
-                updatePowerState()
-            }
+        self.helper.onConnectionLoss = { [weak self] in
+            guard let self else { return }
+            let wasConfirmed = confirmedLeaseUntil != nil
+            confirmedLeaseUntil = nil
+            if wasConfirmed && isAwake && closedLidEnabled { reconcile() }
         }
-        configureAutomation()
+        activityMonitor.onUpdate = { [weak self] matches, scanError in
+            self?.applyAutomaticScan(matches: matches, error: scanError)
+        }
+    }
+
+    func applyAutomaticScan(matches: [AutomationMatch], error: Error?,
+                            uptime: TimeInterval = ProcessInfo.processInfo.systemUptime) {
+        guard !isShuttingDown, isAutoSession, automation.hasEnabledConditions else { return }
+        hasCheckedAutomation = true
+        var current = matches
+        if let error {
+            if processScanFailedAt == nil {
+                processScanFailedAt = uptime
+                Log.automation.error("Process monitoring failed: \(error.localizedDescription, privacy: .public)")
+            }
+            // App observations are current. Give missing process observations five polling intervals to recover.
+            if let processScanFailedAt, uptime - processScanFailedAt < 10 {
+                current += automaticMatches.filter { !$0.id.hasPrefix("app:") }
+            }
+        } else {
+            processScanFailedAt = nil
+        }
+        automaticMonitoringError = error?.localizedDescription
+        if current.map(\.id) != automaticMatches.map(\.id) {
+            let summary = current.isEmpty ? "none" : current.map(\.logDescription).joined(separator: ", ")
+            Log.automation.notice("Automatic matches: \(summary, privacy: .public)")
+        }
+        automaticMatches = current
+        updateAutomaticSession()
     }
 
     func setAwake(_ enabled: Bool) {
-        if enabled || isManuallyAwake {
-            Log.power.notice("Manual session \(enabled ? "started" : "ended", privacy: .public): \(self.duration.title, privacy: .public)")
+        let wasAuto = isAutoSession
+        if let selected = enabled ? duration : session.duration {
+            Log.power.notice("Session \(enabled ? "started" : "ended", privacy: .public): \(selected.title, privacy: .public)")
         }
-        session.setManual(enabled, duration: duration, now: Date())
+        session.setDuration(enabled ? duration : nil, now: Date())
         deadline = session.manualDeadline
         scheduleExpiry()
-        updatePowerState()
+        if wasAuto || isAutoSession {
+            configureAutomation()
+        } else {
+            updatePowerState()
+        }
     }
 
     private func updatePowerState() {
@@ -230,12 +255,8 @@ final class AwakeModel: ObservableObject {
         let desired = !isShuttingDown && pauseReason == nil && session.isAwake(at: Date())
         if desired {
             do {
-                let policy = ClosedLidDisplayPolicy(isAwake: desired, closedLidEnabled: closedLidEnabled,
-                                                    isLidClosed: isLidClosed, keepDisplayOn: keepDisplayOn)
-                try assertions.start(keepDisplayOn: policy.keepDisplayOn, keepUserActive: policy.shouldDim)
-                try lidDisplay.setDimmed(policy.shouldDim)
-            }
-            catch {
+                try assertions.preventIdleSystemSleep()
+            } catch {
                 try? lidDisplay.setDimmed(false)
                 assertions.stop()
                 isAwake = false
@@ -252,25 +273,35 @@ final class AwakeModel: ObservableObject {
             assertions.stop()
         }
         isAwake = desired
+        if desired {
+            updateDisplayState()
+        }
         if previous != desired {
             let change = desired ? "started" : "ended"
             let pause = pauseReason.map { String(describing: $0) } ?? "none"
-            Log.power.info("Keep-awake \(change, privacy: .public); manual: \(self.isManuallyAwake), automatic: \(self.isAutomaticallyAwake), pause: \(pause, privacy: .public)")
+            Log.power.info("Keep-awake \(change, privacy: .public); manual: \(self.isManuallyAwake), auto: \(self.isAutoSession), pause: \(pause, privacy: .public)")
             reconcile()
         }
     }
 
-    private func updateDisplayState() throws {
+    private func updateDisplayState() {
         let policy = ClosedLidDisplayPolicy(isAwake: isAwake, closedLidEnabled: closedLidEnabled,
                                             isLidClosed: isLidClosed, keepDisplayOn: keepDisplayOn)
-        try assertions.updateUserActivity(keepActive: policy.shouldDim)
-        if policy.shouldDim {
-            try assertions.updateDisplay(keepOn: true)
-            try lidDisplay.setDimmed(true)
-        } else {
-            // Restore the backlight before allowing the display to sleep again.
-            try lidDisplay.setDimmed(false)
-            try assertions.updateDisplay(keepOn: policy.keepDisplayOn)
+        do {
+            try assertions.updateUserActivity(keepActive: policy.shouldDim)
+            if policy.shouldDim {
+                try assertions.updateDisplay(keepOn: true)
+                try lidDisplay.setDimmed(true)
+            } else {
+                // Restore the backlight before allowing the display to sleep again.
+                try lidDisplay.setDimmed(false)
+                try assertions.updateDisplay(keepOn: policy.keepDisplayOn)
+            }
+            if let displayError, errorMessage == displayError { errorMessage = nil }
+            displayError = nil
+        } catch {
+            displayError = error.localizedDescription
+            if errorMessage != displayError { errorMessage = displayError }
         }
     }
 
@@ -297,15 +328,17 @@ final class AwakeModel: ObservableObject {
     }
 
     private func configureAutomation() {
-        guard allowsMonitoring, !isShuttingDown else { return }
-        if automation.isEnabled && automation.agentsEnabled && agentAdaptersApproved, let installer = agentInstaller {
+        guard !isShuttingDown else { return }
+        let shouldMonitor = isAutoSession && automation.hasEnabledConditions
+        if shouldMonitor && allowsMonitoring && automation.agentsEnabled && agentAdaptersApproved, let installer = agentInstaller {
             // Refreshes adapters for newly installed agents and keeps Cursor's hook pointed at this app.
             do { try installer.install() }
             catch { errorMessage = error.localizedDescription }
             refreshAgentAdapters()
         }
-        if !automation.isEnabled {
+        if !shouldMonitor {
             automaticMatches = []
+            processScanFailedAt = nil
             hasCheckedAutomation = false
             automaticMonitoringError = nil
         } else {
@@ -314,10 +347,9 @@ final class AwakeModel: ObservableObject {
             let commandIDs = automation.commandsEnabled ? automation.commands.filter(\.isEnabled).map { "command:\($0.id)" } : []
             let enabledIDs = Set(agentIDs + appIDs + commandIDs)
             automaticMatches.removeAll { !enabledIDs.contains($0.id) }
-            if !automation.hasEnabledConditions { automaticMonitoringError = nil }
         }
         updateAutomaticSession()
-        activityMonitor.update(configuration: automation)
+        if allowsMonitoring { activityMonitor.update(configuration: shouldMonitor ? automation : nil) }
     }
 
     private var agentInstaller: AgentIntegrationInstaller? {
@@ -361,7 +393,6 @@ final class AwakeModel: ObservableObject {
         let previousError = errorMessage
         errorMessage = nil
         setAwake(false)
-        automation.isEnabled = false
         setClosedLid(false)
         await reconcileTask?.value
         do { try await helper.unregister() }
@@ -376,7 +407,7 @@ final class AwakeModel: ObservableObject {
 
     private func updateAutomaticSession() {
         session.updateAutomatic(hasMatch: !automaticMatches.isEmpty,
-                                enabled: automation.isEnabled && automation.hasEnabledConditions,
+                                enabled: automation.hasEnabledConditions,
                                 grace: automation.gracePeriod, now: Date())
         scheduleAutomaticExpiry()
         updatePowerState()
@@ -388,6 +419,7 @@ final class AwakeModel: ObservableObject {
         automaticExpiryTask = Task { [weak self] in
             do {
                 try await Task.sleep(for: .seconds(max(0, expiry.timeIntervalSinceNow)))
+                try Task.checkCancellation()
                 self?.updatePowerState()
             } catch { /* New matches or a settings change cancel the grace period. */ }
         }
@@ -412,8 +444,7 @@ final class AwakeModel: ObservableObject {
         if enabled && !closedLidEnabled && !heatProtectionEnabled { heatProtectionEnabled = true }
         closedLidEnabled = enabled
         defaults.set(enabled, forKey: "closedLidEnabled")
-        do { try updateDisplayState() }
-        catch { errorMessage = error.localizedDescription }
+        updateDisplayState()
         reconcile()
     }
 
@@ -435,7 +466,7 @@ final class AwakeModel: ObservableObject {
     func turnDisplayOff() {
         do {
             if isAwake && closedLidEnabled && isLidClosed {
-                try updateDisplayState()
+                updateDisplayState()
                 return
             }
             keepDisplayOn = false
@@ -501,12 +532,14 @@ final class AwakeModel: ObservableObject {
         expiryTask = Task { [weak self] in
             do {
                 try await Task.sleep(for: .seconds(max(0, deadline.timeIntervalSinceNow)))
+                try Task.checkCancellation()
                 self?.setAwake(false)
             } catch { /* A changed duration or stopped session cancels expiry. */ }
         }
     }
 
     private func reconcile() {
+        if !(isAwake && closedLidEnabled) { confirmedLeaseUntil = nil }
         revision += 1
         guard reconcileTask == nil else { return }
         reconcileTask = Task { [weak self] in
@@ -517,30 +550,37 @@ final class AwakeModel: ObservableObject {
                 do {
                     if desired {
                         mayHaveLease = true
+                        let requestedAt = ProcessInfo.processInfo.systemUptime
                         try await helper.renew()
-                        try updateDisplayState()
+                        hadConfirmedLease = true
+                        if isAwake && closedLidEnabled {
+                            confirmedLeaseUntil = requestedAt + HelperIdentity.leaseDuration
+                        }
                     } else if mayHaveLease {
                         try await helper.end()
                         mayHaveLease = false
                         // Let the helper exit while idle; it restarts on demand.
                         helper.disconnect()
-                        sleepIfLidClosed()
+                        if hadConfirmedLease { sleepIfLidClosed() }
+                        hadConfirmedLease = false
                     }
+                    if let leaseError, errorMessage == leaseError { errorMessage = nil }
+                    leaseError = nil
                 } catch {
-                    let wasEnding = !desired && mayHaveLease
-                    helper.disconnect() // Helper also restores on disconnect or lease expiry.
-                    mayHaveLease = false
-                    if desired {
-                        closedLidEnabled = false
-                        defaults.set(false, forKey: "closedLidEnabled")
-                        try? updateDisplayState()
+                    confirmedLeaseUntil = nil
+                    leaseError = error.localizedDescription
+                    errorMessage = leaseError
+                    if !desired {
+                        helper.disconnect() // Disconnection also restores an outstanding lease.
+                        mayHaveLease = false
+                        if hadConfirmedLease {
+                            try? await Task.sleep(for: .seconds(1))
+                            sleepIfLidClosed()
+                        }
+                        hadConfirmedLease = false
                     }
-                    errorMessage = error.localizedDescription
-                    if wasEnding {
-                        // The helper restores the sleep setting as soon as the connection closes.
-                        try? await Task.sleep(for: .seconds(1))
-                        sleepIfLidClosed()
-                    }
+                    // A renewal may have reached the helper before a timeout. Keep its connection
+                    // and retry on the next tick while the user still wants closed-lid protection.
                 }
                 if observedRevision == revision { break }
             } while true

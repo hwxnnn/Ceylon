@@ -14,11 +14,13 @@ protocol SleepJournal: AnyObject {
 /// A renewable lease bounds the system-wide override even if the app disappears.
 /// The original value is journaled before changing it, including across helper crashes.
 final class SleepLease {
+    private let duration: TimeInterval
     private let settings: SleepSettings
     private let journal: SleepJournal
     private(set) var expiresAt: Date?
 
-    init(settings: SleepSettings, journal: SleepJournal) {
+    init(settings: SleepSettings, journal: SleepJournal, duration: TimeInterval = 45) {
+        self.duration = duration
         self.settings = settings
         self.journal = journal
     }
@@ -38,9 +40,10 @@ final class SleepLease {
         }
         do {
             try settings.setSleepDisabled(true)
-            expiresAt = now.addingTimeInterval(45)
+            expiresAt = now.addingTimeInterval(duration)
         } catch {
-            try? recover()
+            // A failed refresh must not revoke a lease that still has time remaining.
+            if expiresAt == nil { try? recover() }
             throw error
         }
     }

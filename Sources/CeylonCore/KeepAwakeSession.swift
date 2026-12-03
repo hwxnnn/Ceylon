@@ -1,20 +1,24 @@
 import Foundation
 
-/// Manual and automatic requests are independent owners of the same power assertion.
+/// The selected duration controls a single user-started session.
 struct KeepAwakeSession {
-    private(set) var isManual = false
+    private(set) var duration: SessionDuration?
     private(set) var manualDeadline: Date?
     private(set) var hasAutomaticMatch = false
     private(set) var automaticDeadline: Date?
     private var lastMatchEndedAt: Date?
 
-    mutating func setManual(_ enabled: Bool, duration: SessionDuration, now: Date) {
-        isManual = enabled
-        manualDeadline = enabled ? duration.deadline(from: now) : nil
+    var isAutomatic: Bool { duration == .automatic }
+    var isManual: Bool { duration != nil && !isAutomatic }
+
+    mutating func setDuration(_ duration: SessionDuration?, now: Date) {
+        if duration != self.duration { clear() }
+        self.duration = duration
+        manualDeadline = duration?.deadline(from: now)
     }
 
     mutating func updateAutomatic(hasMatch: Bool, enabled: Bool, grace: AutomationGracePeriod, now: Date) {
-        guard enabled else {
+        guard isAutomatic && enabled else {
             hasAutomaticMatch = false
             automaticDeadline = nil
             lastMatchEndedAt = nil
@@ -32,7 +36,7 @@ struct KeepAwakeSession {
     }
 
     func isAutomatic(at now: Date) -> Bool {
-        hasAutomaticMatch || automaticDeadline.map { $0 > now } == true
+        isAutomatic && (hasAutomaticMatch || automaticDeadline.map { $0 > now } == true)
     }
 
     func isAwake(at now: Date) -> Bool {

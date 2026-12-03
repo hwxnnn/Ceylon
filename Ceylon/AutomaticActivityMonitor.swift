@@ -3,9 +3,9 @@ import Combine
 
 @MainActor
 final class AutomaticActivityMonitor {
-    var onUpdate: ((Result<[AutomationMatch], Error>) -> Void)?
+    var onUpdate: (([AutomationMatch], Error?) -> Void)?
 
-    private var configuration = AutomationConfiguration()
+    private var configuration: AutomationConfiguration?
     private let queue = DispatchQueue(label: "com.hwxnnn.ceylon.activity", qos: .utility)
     private var timer: AnyCancellable?
     private var observers: [AnyCancellable] = []
@@ -24,10 +24,10 @@ final class AutomaticActivityMonitor {
         }
     }
 
-    func update(configuration: AutomationConfiguration) {
+    func update(configuration: AutomationConfiguration?) {
         generation += 1
         self.configuration = configuration
-        guard configuration.isEnabled && configuration.hasEnabledConditions else {
+        guard let configuration, configuration.hasEnabledConditions else {
             timer = nil
             endActivity()
             rescanRequested = false
@@ -49,7 +49,7 @@ final class AutomaticActivityMonitor {
 
     func stop() {
         generation += 1
-        configuration.isEnabled = false
+        configuration = nil
         timer = nil
         endActivity()
         observers.removeAll()
@@ -62,25 +62,29 @@ final class AutomaticActivityMonitor {
     }
 
     private func scan() {
-        guard configuration.isEnabled && configuration.hasEnabledConditions else { return }
+        guard let configuration, configuration.hasEnabledConditions else { return }
         guard !inFlight else { rescanRequested = true; return }
         inFlight = true
         rescanRequested = false
         let generation = generation
-        let configuration = configuration
         let applications = configuration.appsEnabled || configuration.agentsEnabled ? Self.runningApplications() : []
         let detector = agentActivity
 
         queue.async { [weak self] in
-            let result = Result {
-                let processes = configuration.needsProcessScan ? try ProcessSnapshot.capture() : []
-                let agents = configuration.agentsEnabled ? detector.activeAgents(processes: processes, applications: applications) : []
-                return AutomationMatcher.matches(configuration: configuration, applications: applications, processes: processes, activeAgents: agents)
+            var processes: [RunningProcessInfo] = []
+            var scanError: Error?
+            if configuration.needsProcessScan {
+                do { processes = try ProcessSnapshot.capture() }
+                catch { scanError = error }
             }
-            Task { @MainActor [weak self] in
+            let agents = configuration.agentsEnabled && scanError == nil
+                ? detector.activeAgents(processes: processes, applications: applications) : []
+            let matches = AutomationMatcher.matches(configuration: configuration, applications: applications,
+                                                    processes: processes, activeAgents: agents)
+            Task { @MainActor [weak self, scanError] in
                 guard let self else { return }
                 inFlight = false
-                if generation == self.generation { onUpdate?(result) }
+                if generation == self.generation { onUpdate?(matches, scanError) }
                 if rescanRequested { scan() }
             }
         }

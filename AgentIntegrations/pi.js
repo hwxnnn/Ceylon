@@ -1,5 +1,5 @@
 // Ceylon agent activity adapter. Lifecycle metadata only; no prompts or tool arguments.
-import { mkdirSync, writeFileSync, renameSync } from "node:fs";
+import { mkdirSync, writeFileSync, renameSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
@@ -15,10 +15,14 @@ export default function (pi) {
       mkdirSync(root, { recursive: true, mode: 0o700 });
       const hash = createHash("sha256").update(session).digest("hex");
       const file = join(root, `pi-${process.pid}-${hash}.json`);
+      if (!(working && pending.size === 0)) {
+        rmSync(file, { force: true });
+        return;
+      }
       const temporary = `${file}.tmp`;
       writeFileSync(temporary, JSON.stringify({ version: 1, family: "pi", session,
         pid: process.pid, startedAt, updatedAt: Date.now() / 1000,
-        working: working && pending.size === 0 }), { mode: 0o600 });
+        working: true }), { mode: 0o600 });
       renameSync(temporary, file);
     } catch { /* Ceylon must never interrupt Pi. */ }
   }

@@ -63,6 +63,26 @@ final class AgentSignalTests: XCTestCase {
         }
     }
 
+    func testScannerLeavesExpiredFilesToPublisher() throws {
+        let root = try directory()
+        let store = AgentSignalStore(directory: root)
+        var signal = AgentSignal(family: "pi", session: "retry", pid: 10, startedAt: 900,
+                                 updatedAt: 950, working: true)
+        try store.write(signal)
+        let file = try XCTUnwrap(FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil).first)
+        XCTAssertTrue(store.activeAgents(processes: [process("/bin/pi")], applications: [], now: now,
+                                         startTime: { _ in 900 }).isEmpty)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: file.path))
+        signal.updatedAt = 999
+        try store.write(signal)
+        XCTAssertEqual(store.activeAgents(processes: [process("/bin/pi")], applications: [], now: now,
+                                          startTime: { _ in 900 }), [.piCLI])
+        signal.working = false
+        try store.write(signal)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+        try store.write(signal)
+    }
+
     func testCursorLeaseAndIndependentGenerations() throws {
         let store = AgentSignalStore(directory: try directory())
         let processes = [process("/bin/cursor-agent")]

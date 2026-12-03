@@ -3,8 +3,7 @@ import XCTest
 
 final class AgentActivityTests: XCTestCase {
     func testIdleOpenAgentsDoNotMatch() {
-        var configuration = AutomationConfiguration()
-        configuration.isEnabled = true
+        let configuration = AutomationConfiguration()
         let app = RunningApplicationInfo(processID: 10, bundleIdentifier: "com.openai.codex", path: "/Applications/Codex.app")
         let cli = RunningProcessInfo(id: 11, parentID: 1, executablePath: "/bin/codex", arguments: ["codex"])
         XCTAssertTrue(AutomationMatcher.matches(configuration: configuration, applications: [app], processes: [cli]).isEmpty)

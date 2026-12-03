@@ -15,110 +15,79 @@ struct VerifyAutomation {
         guard let defaults = UserDefaults(suiteName: suite) else { throw failure("Couldn’t create isolated preferences.") }
         defer { defaults.removePersistentDomain(forName: suite) }
         let model = AwakeModel(defaults: defaults)
-        defer {
-            model.automation.isEnabled = false
-            model.setAwake(false)
-        }
-
-        model.duration = .oneHour
-        let restored = AwakeModel(defaults: defaults, monitorAutomatically: false)
-        guard restored.duration == .oneHour, !restored.isManuallyAwake else {
-            throw failure("The menu duration wasn’t restored independently of the manual session.")
-        }
-        model.duration = .thirtyMinutes
-        let changed = AwakeModel(defaults: defaults, monitorAutomatically: false)
-        guard changed.duration == .thirtyMinutes else {
-            throw failure("The most recent menu duration wasn’t saved.")
-        }
+        defer { model.setAwake(false) }
 
         guard let app = AutomaticActivityMonitor.runningApplications().first(where: { $0.bundleIdentifier == "com.openai.codex" }) else {
-            throw failure("Open Codex before running the live app checks.")
+            throw failure("Open Codex before running the live app check.")
         }
-        var config = AutomationConfiguration()
-        config.isEnabled = true
-        config.agentsEnabled = false
-        config.commandsEnabled = false
-        config.gracePeriod = .immediately
-        config.applications = [ApplicationRule(name: "Codex", bundleIdentifier: app.bundleIdentifier, path: app.path)]
-        model.automation = config
-        try waitUntil { model.isAwake && model.automaticMatches.map(\.title).contains("Codex") }
-        try checkPowerAssertion(expected: true)
-
-        model.automation.appsEnabled = false
-        guard !model.isAwake, model.automaticMatches.isEmpty else {
-            throw failure("Disabling Apps didn’t release its match.")
-        }
-        try checkPowerAssertion(expected: false)
-        model.automation.appsEnabled = true
-        try waitUntil { model.isAwake && model.automaticMatches.map(\.title).contains("Codex") }
-
-        model.setAwake(true)
-        model.automation.isEnabled = false
-        guard model.isAwake && model.isManuallyAwake && !model.isAutomaticallyAwake else {
-            throw failure("Disabling automation interrupted the manual session.")
-        }
-        model.setAwake(false)
-        guard !model.isAwake else { throw failure("The manual session didn’t release its assertion.") }
-        try checkPowerAssertion(expected: false)
-
-        config.applications = []
-        config.appsEnabled = false
-        config.agentsEnabled = true
-        model.automation = config
-        try waitUntil { model.isAwake && model.automaticMatches.map(\.title).contains(CodingAgent.codexDesktop.title) }
-        model.automation.agentsEnabled = false
-        guard !model.isAwake, model.automaticMatches.isEmpty else {
-            throw failure("Disabling Agents didn’t release its match.")
-        }
-        try checkPowerAssertion(expected: false)
-        model.automation.isEnabled = false
-
+        let appRule = ApplicationRule(name: "Codex", bundleIdentifier: app.bundleIdentifier, path: app.path)
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
-        let binary = directory.appendingPathComponent("wget")
+        let binary = directory.appendingPathComponent("ceylon-auto-fixture")
         try FileManager.default.copyItem(atPath: "/bin/sleep", toPath: binary.path)
         let child = Process()
         child.executableURL = binary
         child.arguments = ["30"]
-        try child.run()
         defer { if child.isRunning { child.terminate(); child.waitUntilExit() } }
 
-        config.commands = [CommandRule(command: "wget")]
+        var config = AutomationConfiguration()
         config.agentsEnabled = false
-        config.commandsEnabled = true
+        config.gracePeriod = .immediately
+        config.applications = [appRule]
+        config.commands = [CommandRule(command: binary.path)]
         model.automation = config
-        try waitUntil { model.isAwake && model.automaticMatches.map(\.title).contains("wget") }
+        model.duration = .automatic
+        try require(!model.hasActiveSession && !model.isAwake, "Saving Auto unexpectedly armed it.")
+        model.setAwake(true)
+        try waitUntil { model.isAwake && model.automaticMatches.map(\.title) == ["Codex"] }
         try checkPowerAssertion(expected: true)
-        model.automation.commandsEnabled = false
-        guard !model.isAwake, model.automaticMatches.isEmpty else {
-            throw failure("Disabling Commands didn’t release its match.")
-        }
+
+        model.automation.appsEnabled = false
+        try require(model.isAutoSession && !model.isAwake, "Auto did not allow sleep between matches.")
         try checkPowerAssertion(expected: false)
-        model.automation.commandsEnabled = true
-        try waitUntil { model.isAwake && model.automaticMatches.map(\.title).contains("wget") }
+        try child.run()
+        try waitUntil { model.isAwake && model.automaticMatches.map(\.title) == [binary.path] }
+        try checkPowerAssertion(expected: true)
+
+        model.automation.appsEnabled = true
+        try waitUntil { model.automaticMatches.count == 2 }
         child.terminate()
         child.waitUntilExit()
-        try waitUntil { !model.automaticMatches.map(\.title).contains("wget") }
-        guard model.isAwake == !model.automaticMatches.isEmpty else {
-            throw failure("Ending the command didn’t preserve the remaining automatic conditions.")
-        }
-        try checkPowerAssertion(expected: model.isAwake)
-        model.automation.isEnabled = false
-        guard !model.isAwake else { throw failure("Disabling automatic mode didn’t allow sleep.") }
+        try waitUntil { model.automaticMatches.map(\.title) == ["Codex"] }
+        try require(model.isAwake, "Auto released the assertion while an app still matched.")
+
+        model.automation.gracePeriod = .fiveMinutes
+        model.automation.applications = []
+        try require(model.isAwake && model.automaticMatches.isEmpty, "Auto skipped the configured release delay.")
+        model.automation.appsEnabled = false
+        model.automation.commandsEnabled = false
+        try require(model.isAutoSession && !model.isAwake && model.automationStatus == "No conditions enabled",
+                    "Disabling all rule groups did not cancel the release delay.")
         try checkPowerAssertion(expected: false)
 
-        // All groups off must cancel an outstanding automatic grace period.
-        config.agentsEnabled = true
-        config.commandsEnabled = false
-        config.gracePeriod = .fiveMinutes
-        model.automation = config
+        model.automation.applications = [appRule]
+        model.automation.appsEnabled = true
         try waitUntil { model.isAwake && !model.automaticMatches.isEmpty }
-        model.automation.agentsEnabled = false
-        guard !model.isAwake, model.automationStatus == "No conditions enabled" else {
-            throw failure("Turning off every group didn’t cancel the automatic grace period.")
-        }
+        model.duration = .thirtyMinutes
+        try require(model.isManuallyAwake && model.isAwake && model.deadline != nil && model.automaticMatches.isEmpty,
+                    "Changing from Auto to a timer did not replace the active mode.")
+        try checkPowerAssertion(expected: true)
+        model.duration = .automatic
+        try waitUntil { model.isAutoSession && model.isAwake && model.deadline == nil }
+        model.setAwake(false)
+        model.applyAutomaticScan(matches: [AutomationMatch(id: "app:\(appRule.id)", title: appRule.name)], error: nil)
+        try require(!model.hasActiveSession && !model.isAwake && model.automaticMatches.isEmpty,
+                    "A later match reactivated Auto after End.")
         try checkPowerAssertion(expected: false)
+
+        let restored = AwakeModel(defaults: defaults, monitorAutomatically: false)
+        try require(restored.duration == .automatic && !restored.hasActiveSession,
+                    "Relaunch did not restore the Auto choice independently of session state.")
+    }
+
+    private static func require(_ condition: Bool, _ message: String) throws {
+        if !condition { throw failure(message) }
     }
 
     private static func checkPowerAssertion(expected: Bool) throws {

@@ -32,6 +32,21 @@ final class SleepLeaseTests: XCTestCase {
         XCTAssertFalse(settings.disabled)
     }
 
+    func testFailedRenewalRetainsHoldUntilOriginalExpiry() throws {
+        let settings = FakeSettings()
+        let journal = FakeJournal()
+        let lease = SleepLease(settings: settings, journal: journal)
+        try lease.renew(now: now)
+        settings.failNextWrite = true
+        XCTAssertThrowsError(try lease.renew(now: now.addingTimeInterval(10)))
+        XCTAssertTrue(settings.disabled)
+        XCTAssertEqual(journal.original, false)
+        XCTAssertEqual(lease.expiresAt, now.addingTimeInterval(45))
+        try lease.expire(now: now.addingTimeInterval(45))
+        XCTAssertFalse(settings.disabled)
+        XCTAssertNil(journal.original)
+    }
+
     func testPreexistingOverrideIsPreserved() throws {
         let settings = FakeSettings(disabled: true)
         let journal = FakeJournal()

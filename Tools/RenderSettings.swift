@@ -44,7 +44,6 @@ struct RenderSettings {
                 automation.appsEnabled = categoriesEnabled
                 automation.agentsEnabled = categoriesEnabled
                 automation.commandsEnabled = categoriesEnabled
-                automation.isEnabled = !categoriesEnabled
                 if populated {
                     automation.applications = [
                         ApplicationRule(name: "Xcode", bundleIdentifier: "com.apple.dt.Xcode", path: "/Applications/Xcode.app"),
@@ -100,7 +99,7 @@ struct RenderSettings {
                         }
                     }
                     try select(tab, model: model, window: window, view: view, context: context)
-                    try require(!model.isAwake && !model.isManuallyAwake && !model.isAutomaticallyAwake && !model.closedLidEnabled,
+                    try require(!model.isAwake && !model.hasActiveSession && !model.closedLidEnabled,
                                 "\(context): rendering must not start a keep-awake session.")
                     try capture(window, to: directory.appendingPathComponent("ceylon-settings-\(tab.rawValue)-\(name)\(suffix).png"))
                     captures += 1

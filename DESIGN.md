@@ -6,10 +6,9 @@ layout:
   general-height: "232pt"
   smart-height: "652pt"
   advanced-height: "330pt"
-  menu-width: "328pt"
-  menu-inset: "20pt"
+  menu-width: "320pt"
+  menu-inset: "16pt"
   menu-gap: "16pt"
-  session-indicator: "60pt"
   rule-row-height: "28pt"
 ---
 
@@ -19,7 +18,7 @@ Use the system. Ceylon is a small native utility: controls should feel familiar 
 
 ## Appearance
 
-SwiftUI and AppKit own typography, semantic colors, backgrounds, control shapes, focus, and selection. Support light and dark appearances without a custom palette or accent. The current macOS SDK supplies the system's material and toolbar treatments. Avoid app-defined glass, shadows, gradients, decorative symbols, and large headings.
+SwiftUI and AppKit own typography, semantic colors, backgrounds, control shapes, focus, and selection. The panel and Settings follow the system appearance and accent color. The current macOS SDK supplies the system's material and toolbar treatments. Avoid app-defined glass, shadows, gradients, decorative symbols, and large headings.
 
 ## Settings
 
@@ -35,19 +34,18 @@ The menu bar panel retains its separately requested design and interactions.
 
 ## Menu bar panel
 
-Use `MenuBarExtra` with the native `.window` style. Its system-provided window owns materials and rounded corners. Content is 328 points wide with 20-point horizontal insets. The session is the visual center, rather than a stack of settings.
+Use `MenuBarExtra` with the native window style. The window supplies the panel material and corner treatment. Content is 320 points wide with 16-point side insets. The header shows Ceylon in the system headline style. Settings and Quit live in the More menu.
 
-The quiet header contains the Ceylon name, a More menu containing Settings and Quit. The main area pairs a large state or live countdown with a 60-point circular Start/End control using SF Symbols. Timed sessions show remaining time and their end time; the ring reflects the remaining fraction. Panel text fades in on opening and crossfades when status or details change. Countdown digits retain their native rolling numeric transition; Reduce Motion disables the transition and press scaling. Indefinite and automatic sessions show Awake. Cooling clearly pauses the status and prevents starting a new manual session; ending an existing session remains available.
+The session status aligns with the panel’s leading inset, and the standard bordered Start or End button aligns with its trailing inset. The button starts or ends the selected session. A timed session shows tabular digits and its end time. The panel's bottom inset is 14 points, and the More button's glyph aligns with the trailing inset. The 48-point session row reserves its height as details change. The panel fades in over 180 milliseconds when opened and out over 140 milliseconds when closed; reopening during the fade cancels it. Session text dissolves over 200 milliseconds, countdown digits roll, and the Start/End symbol swaps with the system replace effect. The duration picker and details ease in; the picker leaves at once because the panel resizes immediately. Pause and lid-protection warnings appear immediately. Reduce Motion shows the settled state, including when opening and closing.
 
-A single segmented duration strip offers 15m, 30m, 1h, 2h, and infinity. The circle itself is the Start/End button, using play.fill or stop.fill. It controls manual ownership; automatic work remains independent. The lower strip contains only the Automatic Awake switch and, while enabled, its current source or actionable status. Idle checking/waiting-for-match text is hidden. Errors add a small Review issue action, with the error in help. Preserve Command-K, Command-comma, and Command-Q.
+While a session is on, a native segmented picker offers Auto, 15m, 30m, 1h, 2h, and infinity. Start uses the last choice across relaunches. Auto shows the matching source or waiting status beside End. Errors expose Review issue with the error in help. Preserve Command-K, Command-comma, and Command-Q.
 
-Use native segmented controls, buttons, menus, and focus feedback. The session readout uses system rounded type with tabular digits. Color is limited to the session control and progress; avoid ornamental backgrounds or additional cards.
-The model remains the authority for power status: manual and automatic ownership remain independent. Heat Protection, low-battery protection, and power-adapter-only operation can pause both without extending a manual deadline. The menu explains the pause and allows an existing manual session to end. Heat Protection takes precedence when several pause conditions apply. The optional menu bar countdown is hidden during pauses and for indefinite or automatic sessions.
+Auto monitors Smart rules until End or another duration is selected. It allows sleep after the last match ends and the configured release delay elapses. Heat Protection, low-battery protection, and power-adapter-only operation can pause any hold while preserving a timed session’s deadline. The menu explains the pause and allows the session to end. Heat Protection takes precedence when several pause conditions apply. The optional menu bar countdown is hidden during pauses and for indefinite or automatic sessions.
 
 ## Artwork
 
-Preserve `Ceylon.icon` and `menubar.png`. The menu bar template image is 24 × 16.2 points. The active cup is filled at full opacity with a transparent teabag label; the idle outline is shown at half opacity. Keep the supplied artwork in the menu bar. The panel uses functional SF Symbols in its session control.
+Preserve `Ceylon.icon` and `menubar.png`. The menu bar template image is 24 × 16.2 points. The active cup is filled at full opacity with a transparent teabag label; the idle outline is shown at half opacity.
 
 ## Verification
 
-Native source and window captures define the UI. `Tools/RenderSettings.swift` uses isolated preferences, renders all destinations in light and dark appearances with default, populated, cooling, low-battery, and adapter-required fixtures, and exercises the real toolbar's navigation and pane sizing. `Tools/RenderMenu.swift` covers idle, indefinite, timed, automatic, cooling, low-battery, adapter-required, and error states. `Tools/VerifyAdvancedSettings.swift` checks real assertion release and recovery, timer preservation, independent session ownership, simulated sleep, saved preferences, and native menu bar countdown visibility. Live checks should exercise Settings opening, native focus, switch bindings, rule selection/removal, and keyboard shortcuts. Browser sidecars are historical semantic previews, not native visual specifications.
+Native source and window captures define the UI. `Tools/RenderSettings.swift` uses isolated preferences, renders all destinations in light and dark appearances with default, populated, cooling, low-battery, and adapter-required fixtures, and exercises the real toolbar's navigation and pane sizing. `Tools/RenderMenu.swift` covers idle, indefinite, timed, matching Auto, waiting Auto, cooling, low-battery, adapter-required, and error states. `Tools/VerifyAdvancedSettings.swift` checks real assertion release and recovery, timer preservation, Auto behavior, simulated sleep, saved preferences, and native menu bar countdown visibility. Live checks should exercise Settings opening, native focus, switch bindings, rule selection/removal, and keyboard shortcuts. Browser sidecars are historical semantic previews, not native visual specifications.

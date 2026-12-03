@@ -42,10 +42,6 @@ enum KeepAwakePauseReason {
         }
     }
 
-    var automaticDetail: String {
-        self == .heatProtection ? "Paused while cooling" : automationStatus
-    }
-
     var startHelp: String {
         switch self {
         case .heatProtection: "Your Mac needs to cool before starting a session."

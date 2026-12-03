@@ -1,6 +1,7 @@
 import Foundation
 
 enum HelperIdentity {
+    static let leaseDuration: TimeInterval = 45
     static let app = "com.hwxnnn.ceylon"
     static let helper = "com.hwxnnn.ceylon.helper"
     static let service = "com.hwxnnn.ceylon.helper"

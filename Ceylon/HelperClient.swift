@@ -2,7 +2,20 @@ import Foundation
 import ServiceManagement
 
 @MainActor
-final class HelperClient {
+protocol ClosedLidHelper: AnyObject {
+    var status: SMAppService.Status { get }
+    var onConnectionLoss: (() -> Void)? { get set }
+    func register() throws
+    func unregister() async throws
+    func renew() async throws
+    func end() async throws
+    func disconnect()
+}
+
+@MainActor
+final class HelperClient: ClosedLidHelper {
+    var onConnectionLoss: (() -> Void)?
+    private var connectionID: UUID?
     private var connection: NSXPCConnection?
     private let service = SMAppService.daemon(plistName: HelperIdentity.plist)
 
@@ -24,6 +37,7 @@ final class HelperClient {
     func end() async throws { try await perform { $0.endLease(reply: $1) } }
 
     func disconnect() {
+        connectionID = nil
         connection?.invalidate()
         connection = nil
     }
@@ -38,6 +52,7 @@ final class HelperClient {
             // The helper exits when idle; launchd starts it again for the next connection.
             Log.helper.info("Helper connection ended; retrying once.")
             disconnect()
+            onConnectionLoss?()
             try await performOnce(request)
         }
     }
@@ -45,12 +60,16 @@ final class HelperClient {
     private func performOnce(_ request: @escaping (CeylonHelperProtocol, @escaping (String?) -> Void) -> Void) async throws {
         let connection = try await verifiedConnection()
         if let message = try await call(connection, request) { throw Self.error(4, message) }
+        guard self.connection === connection else { throw CocoaError(.xpcConnectionInterrupted) }
     }
 
     /// Connects to the helper, replacing it first if it isn't the one bundled with this copy of the app.
     private func verifiedConnection() async throws -> NSXPCConnection {
         if let connection { return connection }
         var connection = makeConnection()
+        defer {
+            if self.connection !== connection { connection.invalidate() }
+        }
         let bundled = CodeSignature.identity(of: Bundle.main.bundleURL
             .appendingPathComponent("Contents/Library/HelperTools/CeylonHelper"))
         if let bundled, let running = try await call(connection, { $0.codeIdentity(reply: $1) }), running != bundled {
@@ -63,6 +82,7 @@ final class HelperClient {
             try await Task.sleep(for: .seconds(1))
             connection = makeConnection()
         }
+        guard connectionID != nil else { throw CocoaError(.xpcConnectionInterrupted) }
         self.connection = connection
         return connection
     }
@@ -74,6 +94,17 @@ final class HelperClient {
         if let requirement = HelperIdentity.requirement(identifier: HelperIdentity.helper) {
             connection.setCodeSigningRequirement(requirement)
         }
+        let id = UUID()
+        connectionID = id
+        let lost: @Sendable () -> Void = { [weak self] in
+            Task { @MainActor in
+                guard let self, self.connectionID == id else { return }
+                self.disconnect()
+                self.onConnectionLoss?()
+            }
+        }
+        connection.interruptionHandler = lost
+        connection.invalidationHandler = lost
         connection.resume()
         return connection
     }

@@ -11,17 +11,6 @@ struct SmartSettingsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            HStack {
-                Toggle("Keep awake automatically", isOn: $model.automation.isEnabled)
-                Spacer()
-                if model.automation.isEnabled {
-                    Text(model.automationStatus)
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .help(model.automaticMatches.map(\.title).joined(separator: ", "))
-                }
-            }
-
             GroupBox("Apps") {
                 VStack(alignment: .leading, spacing: 8) {
                     Toggle("Keep awake when an app is open", isOn: $model.automation.appsEnabled)
@@ -137,7 +126,7 @@ struct SmartSettingsView: View {
                 }
                 .labelsHidden()
                 .frame(width: 190, alignment: .leading)
-                .help("Starts after the last automatic match ends. Manual timers continue independently.")
+                .help("In Auto, the delay starts after the last rule stops matching.")
             }
 
             if let error = model.automaticMonitoringError {

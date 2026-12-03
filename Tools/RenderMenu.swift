@@ -8,12 +8,13 @@ struct RenderMenu {
         NSApplication.shared.setActivationPolicy(.prohibited)
         let directory = URL(fileURLWithPath: CommandLine.arguments.dropFirst().first ?? "/tmp")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let reduceMotion = CommandLine.arguments.contains("--reduce-motion")
         var captures = 0
         for (theme, scheme, appearance) in [
             ("light", ColorScheme.light, NSAppearance.Name.aqua),
             ("dark", ColorScheme.dark, NSAppearance.Name.darkAqua)
         ] {
-            for state in ["idle", "indefinitely", "timed", "automatic", "cooling", "battery", "adapter", "error"] {
+            for state in ["idle", "indefinitely", "timed", "automatic", "waiting", "cooling", "battery", "adapter", "error"] {
                 let suite = "com.ceylon.MenuPreview.\(UUID().uuidString)"
                 let defaults = UserDefaults(suiteName: suite)!
                 defer { defaults.removePersistentDomain(forName: suite) }
@@ -34,14 +35,18 @@ struct RenderMenu {
                     model.lowBatteryProtectionEnabled = true
                     model.powerAdapterOnly = state == "adapter"
                     model.setAwake(true)
-                } else if state == "automatic" {
-                    model.automation.isEnabled = true
+                } else if state == "automatic" || state == "waiting" {
+                    model.duration = .automatic
+                    model.setAwake(true)
+                    let matches = state == "automatic" ? [AutomationMatch(id: "agent:Codex", title: "Codex")] : []
+                    model.applyAutomaticScan(matches: matches, error: nil)
                 } else if state == "error" {
                     model.errorMessage = "macOS couldn’t start the keep-awake session. Try again."
                 }
                 let view = NSHostingView(rootView: AwakeMenu(model: model)
                     .background(Color(nsColor: .windowBackgroundColor))
-                    .environment(\.colorScheme, scheme))
+                    .environment(\.colorScheme, scheme)
+                    .environment(\._accessibilityReduceMotion, reduceMotion))
                 view.appearance = NSAppearance(named: appearance)
                 let size = view.fittingSize
                 precondition(abs(size.width - AwakeMenu.panelWidth) < 1)
@@ -70,6 +75,6 @@ struct RenderMenu {
                 captures += 1
             }
         }
-        print("Rendered \(captures) menu PNGs to \(directory.path) in light/dark with idle, indefinitely, timed, automatic, cooling, battery, adapter, and error states.")
+        print("Rendered \(captures) menu PNGs to \(directory.path) in light/dark with idle, indefinitely, timed, matching Auto, waiting Auto, cooling, battery, adapter, and error states.")
     }
 }

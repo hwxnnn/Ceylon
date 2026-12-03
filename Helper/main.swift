@@ -6,7 +6,7 @@ final class HelperServer: NSObject, NSXPCListenerDelegate {
     private static let idleExitDelay: TimeInterval = 30
 
     private let queue = DispatchQueue(label: "com.hwxnnn.ceylon.helper.lease")
-    private let lease = SleepLease(settings: PowerSettings(), journal: FileSleepJournal())
+    private let lease = SleepLease(settings: PowerSettings(), journal: FileSleepJournal(), duration: HelperIdentity.leaseDuration)
     private let log = Logger(subsystem: HelperIdentity.service, category: "lease")
     // Captured at launch: the file on disk may be replaced by an app update while this process runs.
     private let identity = CodeSignature.ownIdentity()

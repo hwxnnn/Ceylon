@@ -18,7 +18,7 @@ struct VerifyAdvancedSettings {
         var power = PowerSourceState(source: .powerAdapter, batteryPercentage: 80)
         var thermal = ProcessInfo.ThermalState.nominal
         let model = AwakeModel(defaults: defaults, thermalStateProvider: { thermal }, powerSourceProvider: { power })
-        defer { model.automation.isEnabled = false; model.setAwake(false) }
+        defer { model.setAwake(false) }
         try require(!model.lowBatteryProtectionEnabled && !model.powerAdapterOnly &&
                     !model.endSessionOnSleep && !model.showMenuBarCountdown && model.lowBatteryThreshold == .twentyPercent,
                     "New preferences must be opt-in, with a 20% battery limit.")
@@ -107,16 +107,15 @@ struct VerifyAdvancedSettings {
         model.automation.agentsEnabled = false
         model.automation.commands = [CommandRule(command: binary.path)]
         model.automation.gracePeriod = .immediately
-        model.automation.isEnabled = true
-        try waitUntil { model.isAutomaticallyAwake && model.isAwake }
+        model.duration = .automatic
         model.setAwake(true)
+        try waitUntil { model.isAutoSession && model.isAwake }
         postSleep()
-        try require(!model.isManuallyAwake && model.isAutomaticallyAwake && model.isAwake,
-                    "Ending a manual session on sleep also ended automatic ownership.")
+        try require(model.isAutoSession && model.isAwake, "The manual sleep setting ended Auto.")
         try waitUntil { abs(label.fittingSize.width - iconWidth) < 1 }
         power = PowerSourceState(source: .battery, batteryPercentage: 10)
         refreshPower()
-        try require(model.isAutomaticallyAwake && !model.isAwake && model.automationStatus == "Paused for low battery",
+        try require(model.isAutoSession && !model.isAwake && model.automationStatus == "Paused for low battery",
                     "Battery protection didn't pause automatic keep-awake.")
         try checkAssertions(awake: false, display: false)
         power = PowerSourceState(source: .powerAdapter, batteryPercentage: 10)
@@ -126,10 +125,10 @@ struct VerifyAdvancedSettings {
         refreshPower()
         child.terminate()
         child.waitUntilExit()
-        try waitUntil { !model.isAutomaticallyAwake }
+        try waitUntil { model.automaticMatches.isEmpty }
         power = PowerSourceState(source: .powerAdapter, batteryPercentage: 80)
         refreshPower()
-        try require(!model.isAwake, "Connecting power restarted a finished automatic session.")
+        try require(model.isAutoSession && !model.isAwake, "Connecting power held the Mac awake without an Auto match.")
         try checkAssertions(awake: false, display: false)
     }
 

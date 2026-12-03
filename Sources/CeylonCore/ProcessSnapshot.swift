@@ -26,10 +26,23 @@ enum ProcessSnapshot {
             let executable = String(cString: path)
             let name = (executable as NSString).lastPathComponent
             let arguments = info.pbi_uid == getuid() && RunningProcessInfo.needsArguments(executableName: name) ? arguments(for: pid) : []
-            processes.append(RunningProcessInfo(id: pid, parentID: Int32(info.pbi_ppid),
-                                                executablePath: executable, arguments: arguments))
+            var process = RunningProcessInfo(id: pid, parentID: Int32(info.pbi_ppid),
+                                             executablePath: executable, arguments: arguments)
+            if let script = process.scriptPath, !script.hasPrefix("/") {
+                process.workingDirectory = workingDirectory(for: pid)
+            }
+            processes.append(process)
         }
         return processes
+    }
+
+    static func workingDirectory(for pid: Int32) -> String? {
+        var info = proc_vnodepathinfo()
+        guard proc_pidinfo(pid, PROC_PIDVNODEPATHINFO, 0, &info, Int32(MemoryLayout.size(ofValue: info))) > 0 else { return nil }
+        let path = withUnsafePointer(to: &info.pvi_cdir.vip_path) {
+            $0.withMemoryRebound(to: CChar.self, capacity: Int(MAXPATHLEN)) { String(cString: $0) }
+        }
+        return path.hasPrefix("/") ? path : nil
     }
 
     private static func arguments(for pid: pid_t) -> [String] {
@@ -66,7 +79,7 @@ enum ProcessSnapshot {
 
     private static func snapshotError() -> Error {
         NSError(domain: "Ceylon.Automation", code: 1, userInfo: [
-            NSLocalizedDescriptionKey: "macOS couldn’t read running processes. Automatic keep-awake is paused; try reopening Ceylon."
+            NSLocalizedDescriptionKey: "macOS couldn’t read running processes. Ceylon will retry automatically."
         ])
     }
 }

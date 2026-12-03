@@ -25,6 +25,11 @@ struct AgentSignalStore {
                                                 attributes: [.posixPermissions: 0o700])
         let digest = SHA256.hash(data: Data(signal.session.utf8)).map { String(format: "%02x", $0) }.joined()
         let file = directory.appendingPathComponent("\(signal.family)-\(signal.pid)-\(digest).json")
+        if !signal.working {
+            do { try FileManager.default.removeItem(at: file) }
+            catch CocoaError.fileNoSuchFile { }
+            return
+        }
         try JSONEncoder().encode(signal).write(to: file, options: .atomic)
         try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
     }
@@ -45,11 +50,8 @@ struct AgentSignalStore {
             guard let signal = read(file), signal.version == 1,
                   signal.startedAt.isFinite, signal.updatedAt.isFinite else { continue }
             let age = now.timeIntervalSince1970 - signal.updatedAt
-            if !signal.working || age >= (signal.family == "cursor" ? 300 : 35) {
-                try? FileManager.default.removeItem(at: file)
-                continue
-            }
-            guard
+            // Only publishers remove records. An atomic renewal can replace the file after this read.
+            guard signal.working, age < (signal.family == "cursor" ? 300 : 35),
                   let process = owners[signal.pid], let started = startTime(signal.pid),
                   abs(started - signal.startedAt) < 2,
                   age >= -5,

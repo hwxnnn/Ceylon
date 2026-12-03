@@ -137,11 +137,7 @@ final class AgentActivityDetector: @unchecked Sendable {
     }
 
     private func recentClaudeFiles(process: RunningProcessInfo) -> [URL] {
-        var info = proc_vnodepathinfo()
-        guard proc_pidinfo(process.id, PROC_PIDVNODEPATHINFO, 0, &info, Int32(MemoryLayout.size(ofValue: info))) > 0 else { return [] }
-        let cwd = withUnsafePointer(to: &info.pvi_cdir.vip_path) {
-            $0.withMemoryRebound(to: CChar.self, capacity: Int(MAXPATHLEN)) { String(cString: $0) }
-        }
+        guard let cwd = ProcessSnapshot.workingDirectory(for: process.id) else { return [] }
         let key = cwd.map { $0.isLetter || $0.isNumber ? String($0) : "-" }.joined()
         let root = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude/projects/\(key)")
         let files = (try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []

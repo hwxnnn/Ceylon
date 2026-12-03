@@ -12,6 +12,7 @@
 		1312427FC13EC3BFED679FFF /* AutomationRules.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9359DBA2BBB1A3304B4F7824 /* AutomationRules.swift */; };
 		168A0FAFAE351701A9786CDC /* LidMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64DB390D3D3D1C947DB50969 /* LidMonitor.swift */; };
 		191FFE115BBBD3FE919FA554 /* HelperClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 239C0312880007C466B7BB4C /* HelperClient.swift */; };
+		1B2C0631667860F50DE516AD /* PanelFade.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8E7EE7F5E6B52A8FE85D5EE /* PanelFade.swift */; };
 		2A38690B5BADD4DC8E7D7F92 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3A078AFD73D1D953DF35B57 /* main.swift */; };
 		2B33E790EA8A2526BAF1EB3B /* PowerSourceMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49ECDE006A3F870624C984B8 /* PowerSourceMonitor.swift */; };
 		3F42A5598B638A5631F8D685 /* PowerAssertions.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4FDE179A00F40771977A984 /* PowerAssertions.swift */; };
@@ -81,6 +82,7 @@
 		9359DBA2BBB1A3304B4F7824 /* AutomationRules.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutomationRules.swift; sourceTree = "<group>"; };
 		A6C29501768753A610ADB98B /* KeepAwakeSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeepAwakeSession.swift; sourceTree = "<group>"; };
 		A7523F5E477DF9D67BFA30DA /* Log.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Log.swift; sourceTree = "<group>"; };
+		A8E7EE7F5E6B52A8FE85D5EE /* PanelFade.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PanelFade.swift; sourceTree = "<group>"; };
 		B5E3669A4FC7DD4C1EB854B2 /* MenuBarIcon.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarIcon.swift; sourceTree = "<group>"; };
 		B6E172F64490A209AFD33459 /* CodeSignature.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodeSignature.swift; sourceTree = "<group>"; };
 		BB7108C2F25D62F4390BA94D /* CursorHook.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CursorHook.swift; sourceTree = "<group>"; };
@@ -121,6 +123,7 @@
 				A7523F5E477DF9D67BFA30DA /* Log.swift */,
 				B5E3669A4FC7DD4C1EB854B2 /* MenuBarIcon.swift */,
 				1719AF61BD5F43BF02317829 /* MenuBarLabel.swift */,
+				A8E7EE7F5E6B52A8FE85D5EE /* PanelFade.swift */,
 				C4FDE179A00F40771977A984 /* PowerAssertions.swift */,
 				49ECDE006A3F870624C984B8 /* PowerSourceMonitor.swift */,
 				6CD634A86E82D0F16C63B181 /* SettingsTabs.swift */,
@@ -227,7 +230,7 @@
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = YES;
-				LastUpgradeCheck = 1430;
+				LastUpgradeCheck = 1600;
 				TargetAttributes = {
 					0F66293C729188FE2656A1BB = {
 						DevelopmentTeam = 867PL24QLQ;
@@ -331,6 +334,7 @@
 				E5BAA40D456973B4D9586C58 /* Log.swift in Sources */,
 				0BA426F8BF18DFDF686FD120 /* MenuBarIcon.swift in Sources */,
 				C65E02822496BF3E2762C4E2 /* MenuBarLabel.swift in Sources */,
+				1B2C0631667860F50DE516AD /* PanelFade.swift in Sources */,
 				3F42A5598B638A5631F8D685 /* PowerAssertions.swift in Sources */,
 				AEBB1F691DBD67AEDED24EE6 /* PowerProtection.swift in Sources */,
 				2B33E790EA8A2526BAF1EB3B /* PowerSourceMonitor.swift in Sources */,

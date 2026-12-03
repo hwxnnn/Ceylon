@@ -1,108 +1,98 @@
 import SwiftUI
 
 struct AwakeMenu: View {
-    static let panelWidth: CGFloat = 328
+    static let panelWidth: CGFloat = 320
+    private static let panelInset: CGFloat = 16
+    private static let sessionHeight: CGFloat = 48
 
     @ObservedObject var model: AwakeModel
     @Environment(\.openSettings) private var openSettings
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var textVisible = false
-
-    private let durations: [SessionDuration] = [.fifteenMinutes, .thirtyMinutes, .oneHour, .twoHours, .indefinitely]
+    private let durations: [SessionDuration] = [.automatic, .fifteenMinutes, .thirtyMinutes, .oneHour, .twoHours, .indefinitely]
+    private let dissolve = Animation.timingCurve(0.25, 0.10, 0.24, 1, duration: 0.20)
+    /// Layout changes settle without overshoot so the panel reads as calm.
+    private let settle = Animation.smooth(duration: 0.28)
 
     var body: some View {
         VStack(spacing: 0) {
             header
-                .padding(.horizontal, 20)
-                .padding(.top, 14)
-
-            TimelineView(.periodic(from: .now, by: isCountingDown ? 1 : 60)) { context in
-                sessionStatus(at: context.date)
+            TimelineView(.periodic(from: .now, by: isCountingDown ? 1 : 60)) { clock in
+                session(at: clock.date)
             }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 16)
-
-            VStack(spacing: 10) {
-                Picker("Session duration", selection: $model.duration) {
-                    ForEach(durations) { duration in
-                        Text(shortTitle(for: duration))
-                            .opacity(textVisible ? 1 : 0)
-                            .accessibilityLabel(duration.title)
-                            .tag(duration)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .controlSize(.regular)
-                .frame(maxWidth: .infinity)
-                .help("Choose a session duration. Changing it restarts an active manual timer.")
-
-                if let error = model.errorMessage {
-                    Button(action: showSettings) {
-                        Label("Review issue…", systemImage: "exclamationmark.triangle")
-                            .opacity(textVisible ? 1 : 0)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    .buttonStyle(.borderless)
-                    .help(error)
-                    .transition(.opacity)
-                }
+            if model.hasActiveSession && model.pauseReason == nil {
+                durationControl
+                    .padding(.top, 12)
+                    // The panel resizes instantly, so the picker eases in and leaves at once.
+                    .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: -6)),
+                                            removal: .identity))
             }
-            .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: model.errorMessage)
-            .padding(.horizontal, 20)
-            .padding(.bottom, 18)
-
-            Divider().padding(.horizontal, 20)
-
-            automaticControl
-                .padding(.horizontal, 20)
-                .padding(.vertical, 14)
+            if let error = model.errorMessage {
+                Button(action: showSettings) {
+                    Label("Review issue…", systemImage: "exclamationmark.triangle")
+                        .font(.callout)
+                }
+                .buttonStyle(.link)
+                .help(error)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, 10)
+                .transition(.opacity)
+            }
         }
+        .padding(.horizontal, Self.panelInset)
+        .padding(.bottom, 14)
         .frame(width: Self.panelWidth)
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: textVisible)
-        .onAppear { textVisible = true }
-        .onDisappear { textVisible = false }
+        .foregroundStyle(.primary)
+        .animation(settle, value: model.hasActiveSession)
+        .animation(settle, value: model.errorMessage)
+        .background(PanelFade())
+        .transaction { transaction in
+            if reduceMotion {
+                transaction.animation = nil
+                transaction.disablesAnimations = true
+            }
+        }
     }
 
     private var header: some View {
-        HStack(spacing: 8) {
+        HStack {
             Text("Ceylon")
-                .opacity(textVisible ? 1 : 0)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(.secondary)
+                .font(.headline)
             Spacer()
             Menu {
                 Button("Settings…", systemImage: "gearshape", action: showSettings)
                     .keyboardShortcut(",", modifiers: [.command])
                 Divider()
-                // The app delegate ends sessions and restores system state before quitting.
                 Button("Quit Ceylon", systemImage: "power") { NSApp.terminate(nil) }
-                .keyboardShortcut("q", modifiers: [.command])
+                    .keyboardShortcut("q", modifiers: [.command])
             } label: {
                 Image(systemName: "ellipsis")
-                    .frame(width: 24, height: 24)
+                    .frame(width: 26, height: 24)
             }
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
             .fixedSize()
+            .padding(.trailing, -5)
             .accessibilityLabel("More actions")
             .help("More actions")
         }
-        .font(.system(size: 14))
+        .frame(height: 24)
+        .padding(.top, 12)
+        .padding(.bottom, 6)
+        .foregroundStyle(.secondary)
     }
 
-    private func sessionStatus(at now: Date) -> some View {
-        HStack(spacing: 16) {
-            VStack(alignment: .leading, spacing: 4) {
+    private func session(at now: Date) -> some View {
+        let attention = model.pauseReason != nil || model.waitingForLidProtection
+        return HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 3) {
                 Text(sessionTitle(at: now))
-                    .font(.system(size: isCountingDown ? 34 : 26, weight: .medium, design: .rounded))
+                    .font(.system(size: isCountingDown ? 23 : 19, weight: .semibold))
                     .monospacedDigit()
-                    .contentTransition(isCountingDown ? .numericText(countsDown: true) : .opacity)
-                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.25),
-                               value: sessionTitle(at: now))
-                    .opacity(textVisible ? 1 : 0)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .minimumScaleFactor(0.85)
+                    .contentTransition(isCountingDown ? .numericText(countsDown: true) : .opacity)
+                    .animation(reduceMotion || attention ? nil : isCountingDown ? .smooth(duration: 0.32) : dissolve,
+                               value: sessionTitle(at: now))
                     .accessibilityLabel(sessionAccessibilityLabel(at: now))
                 if let detail = sessionDetail {
                     Text(detail)
@@ -110,80 +100,48 @@ struct AwakeMenu: View {
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                         .contentTransition(.opacity)
-                        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: detail)
-                        .opacity(textVisible ? 1 : 0)
-                        .transition(.opacity)
+                        .transition(.opacity.combined(with: .offset(y: -3)))
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: sessionDetail)
+            .animation(reduceMotion || attention ? nil : dissolve, value: sessionDetail)
 
             Button {
-                model.setAwake(!model.isManuallyAwake)
+                model.setAwake(!model.hasActiveSession)
             } label: {
-                ZStack {
-                    Circle().stroke(.quaternary, lineWidth: 3)
-                    Circle()
-                        .trim(from: 0, to: sessionProgress(at: now))
-                        .stroke(model.pauseReason != nil ? Color.orange : Color.accentColor,
-                                style: StrokeStyle(lineWidth: 3, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                    Image(systemName: model.isManuallyAwake ? "stop.fill" : "play.fill")
-                        .font(.system(size: 21, weight: .medium))
-                        .foregroundStyle(model.isManuallyAwake ? Color.accentColor : Color.primary)
+                Label {
+                    Text(model.hasActiveSession ? "End" : "Start")
+                        .contentTransition(.opacity)
+                } icon: {
+                    Image(systemName: model.hasActiveSession ? "stop.fill" : "play.fill")
+                        .contentTransition(.symbolEffect(.replace))
                 }
-                .frame(width: 60, height: 60)
-                .contentShape(.circle)
+                .frame(minWidth: 58)
+                .animation(reduceMotion ? nil : dissolve, value: model.hasActiveSession)
             }
-            .buttonStyle(SessionCircleStyle())
+            .buttonStyle(.bordered)
+            .controlSize(.regular)
             .keyboardShortcut("k", modifiers: [.command])
-            .disabled(model.pauseReason != nil && !model.isManuallyAwake)
-            .accessibilityLabel(model.isManuallyAwake ? "End session" : "Start session")
-            .accessibilityHint(sessionActionHelp)
+            .disabled(model.pauseReason != nil && !model.hasActiveSession)
+            .accessibilityLabel(model.hasActiveSession ? "End session" : "Start session")
             .help(sessionActionHelp)
         }
-        .frame(height: 72)
+        .frame(height: Self.sessionHeight)
     }
 
-    private var automaticControl: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "sparkles")
-                .font(.system(size: 17, weight: .medium))
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
-            Toggle(isOn: $model.automation.isEnabled) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Automatic Awake")
-                        .opacity(textVisible ? 1 : 0)
-                    if model.automation.isEnabled, let detail = automaticDetail {
-                        Text(detail)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                            .truncationMode(.tail)
-                            .contentTransition(.opacity)
-                            .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: detail)
-                            .opacity(textVisible ? 1 : 0)
-                            .transition(.opacity)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: automaticDetail)
-            }
-            .toggleStyle(.switch)
-            .controlSize(.small)
-            .accessibilityLabel("Automatic Awake")
-            .help(automaticDetail ?? "Keep awake when your automatic rules match.")
-        }
-        .frame(minHeight: 36)
+    private var durationControl: some View {
+        DurationPicker(selection: $model.duration, options: durations, label: shortTitle(for:))
+            .frame(width: Self.panelWidth - 2 * Self.panelInset, height: 24)
+        .help("Auto keeps the Mac awake when a rule in Smart settings matches.")
     }
 
     private var isCountingDown: Bool {
-        model.isAwake && model.isManuallyAwake && model.deadline != nil
+        model.isAwake && !model.waitingForLidProtection && model.isManuallyAwake && model.deadline != nil
     }
 
     private func sessionTitle(at now: Date) -> String {
         if let reason = model.pauseReason { return reason.title }
+        if model.waitingForLidProtection { return "Keep lid open" }
         if isCountingDown, let deadline = model.deadline {
             return SessionDuration.countdown(to: deadline, at: now)
         }
@@ -192,20 +150,14 @@ struct AwakeMenu: View {
 
     private var sessionDetail: String? {
         if let reason = model.pauseReason { return reason.detail }
+        if model.waitingForLidProtection { return "Waiting for lid protection" }
+        if model.isAutoSession { return automaticDetail }
         if model.isAwake && model.isManuallyAwake {
             if let deadline = model.deadline { return "Awake until \(deadline.formatted(date: .omitted, time: .shortened))" }
             return "Until you stop"
         }
-        if model.isAwake && model.isAutomaticallyAwake { return "Automatic session" }
+        if model.isManuallyAwake { return "Unable to keep awake" }
         return nil
-    }
-
-    private func sessionProgress(at now: Date) -> CGFloat {
-        if model.pauseReason != nil { return 0 }
-        if isCountingDown, let deadline = model.deadline, model.duration.rawValue > 0 {
-            return CGFloat(min(1, max(0, deadline.timeIntervalSince(now) / Double(model.duration.rawValue))))
-        }
-        return model.isAwake ? 1 : 0
     }
 
     private func sessionAccessibilityLabel(at now: Date) -> String {
@@ -217,26 +169,23 @@ struct AwakeMenu: View {
         return "\(remaining) remaining"
     }
 
-    private var automaticDetail: String? {
-        guard model.automation.isEnabled else { return nil }
-        if let reason = model.pauseReason { return reason.automaticDetail }
-        if let first = model.automaticMatches.first {
+    private var automaticDetail: String {
+        if model.isAwake, let first = model.automaticMatches.first {
             return model.automaticMatches.count == 1 ? first.title : "\(first.title) +\(model.automaticMatches.count - 1)"
         }
-        if model.automaticMonitoringError != nil || !model.automation.hasEnabledConditions || model.isAutomaticallyAwake {
-            return model.automationStatus
-        }
-        return nil
+        return model.automationStatus
     }
 
     private var sessionActionHelp: String {
-        if model.isManuallyAwake { return "End this manual session. Automatic keep-awake continues independently." }
+        if model.hasActiveSession { return "End this session." }
         if let reason = model.pauseReason { return reason.startHelp }
-        return "Keep awake for the selected duration."
+        if model.duration == .automatic { return "Start Auto and watch for matches in Smart settings." }
+        return "Start with the saved duration (\(model.duration.title.lowercased()))."
     }
 
     private func shortTitle(for duration: SessionDuration) -> String {
         switch duration {
+        case .automatic: "Auto"
         case .fifteenMinutes: "15m"
         case .thirtyMinutes: "30m"
         case .oneHour: "1h"
@@ -251,17 +200,56 @@ struct AwakeMenu: View {
     }
 }
 
-private struct SessionCircleStyle: ButtonStyle {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.isEnabled) private var isEnabled
+/// A native segmented control that takes its width from its frame and divides it equally.
+///
+/// SwiftUI's segmented `Picker` sizes every segment to the widest label, which is wider than the
+/// panel, so the control alternated between squeezed and overflowing as the panel laid out.
+private struct DurationPicker: NSViewRepresentable {
+    @Binding var selection: SessionDuration
+    let options: [SessionDuration]
+    let label: (SessionDuration) -> String
 
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .background {
-                Circle().fill(.primary.opacity(configuration.isPressed ? 0.12 : 0.04))
-            }
-            .scaleEffect(!reduceMotion && configuration.isPressed ? 0.95 : 1)
-            .opacity(isEnabled ? 1 : 0.4)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: configuration.isPressed)
+    func makeNSView(context: Context) -> NSSegmentedControl {
+        let control = FrameSizedSegmentedControl()
+        control.segmentCount = options.count
+        control.trackingMode = .selectOne
+        control.segmentDistribution = .fillEqually
+        control.controlSize = .regular
+        for (index, option) in options.enumerated() {
+            control.setLabel(label(option), forSegment: index)
+            control.setToolTip(option.title, forSegment: index)
+        }
+        control.target = context.coordinator
+        control.action = #selector(Coordinator.select(_:))
+        control.setAccessibilityLabel("Session duration")
+        return control
+    }
+
+    func updateNSView(_ control: NSSegmentedControl, context: Context) {
+        context.coordinator.parent = self
+        control.selectedSegment = options.firstIndex(of: selection) ?? -1
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSSegmentedControl, context: Context) -> CGSize? {
+        CGSize(width: proposal.width ?? 288, height: nsView.fittingSize.height)
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    final class Coordinator: NSObject {
+        var parent: DurationPicker
+        init(_ parent: DurationPicker) { self.parent = parent }
+
+        @MainActor @objc func select(_ sender: NSSegmentedControl) {
+            guard parent.options.indices.contains(sender.selectedSegment) else { return }
+            parent.selection = parent.options[sender.selectedSegment]
+        }
+    }
+}
+
+/// Reports no intrinsic width so its label widths can't push it past its frame.
+private final class FrameSizedSegmentedControl: NSSegmentedControl {
+    override var intrinsicContentSize: NSSize {
+        NSSize(width: NSView.noIntrinsicMetric, height: super.intrinsicContentSize.height)
     }
 }

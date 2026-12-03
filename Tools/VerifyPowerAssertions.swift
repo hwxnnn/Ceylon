@@ -12,7 +12,7 @@ struct VerifyPowerAssertions {
         let power = PowerAssertions()
         defer { power.stop() }
 
-        try power.start(keepDisplayOn: false)
+        try power.preventIdleSystemSleep()
         try require(ownedTypes() == [kIOPMAssertionTypePreventUserIdleSystemSleep],
                     "The session must prevent idle system sleep while allowing display sleep.")
 

@@ -77,7 +77,6 @@ enum AutomationGracePeriod: Int, Codable, CaseIterable, Identifiable {
 }
 
 struct AutomationConfiguration: Codable, Equatable {
-    var isEnabled = false
     var appsEnabled = true
     var agentsEnabled = true
     var commandsEnabled = true
@@ -91,12 +90,11 @@ struct AutomationConfiguration: Codable, Equatable {
     init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case isEnabled, appsEnabled, agentsEnabled, commandsEnabled, applications, commands, gracePeriod
+        case appsEnabled, agentsEnabled, commandsEnabled, applications, commands, gracePeriod
     }
 
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
-        isEnabled = try values.decodeIfPresent(Bool.self, forKey: .isEnabled) ?? false
         // Existing installations monitored every group; preserve that behavior on upgrade.
         appsEnabled = try values.decodeIfPresent(Bool.self, forKey: .appsEnabled) ?? true
         agentsEnabled = try values.decodeIfPresent(Bool.self, forKey: .agentsEnabled) ?? true
@@ -118,6 +116,7 @@ struct RunningProcessInfo {
     var parentID: Int32
     var executablePath: String
     var arguments: [String]
+    var workingDirectory: String?
 
     var executableName: String { (executablePath as NSString).lastPathComponent }
 
@@ -157,7 +156,11 @@ struct RunningProcessInfo {
     func matches(command: String) -> Bool {
         if command.hasPrefix("/") {
             let expected = Self.canonicalPath(command)
-            return Self.canonicalPath(executablePath) == expected || scriptPath.map(Self.canonicalPath) == expected
+            if Self.canonicalPath(executablePath) == expected { return true }
+            guard let scriptPath else { return false }
+            if scriptPath.hasPrefix("/") { return Self.canonicalPath(scriptPath) == expected }
+            guard let workingDirectory else { return false }
+            return Self.canonicalPath((workingDirectory as NSString).appendingPathComponent(scriptPath)) == expected
         }
         return executableName == command || scriptPath.map { ($0 as NSString).lastPathComponent == command } == true
     }
@@ -219,7 +222,6 @@ enum AutomationMatcher {
     static func matches(configuration: AutomationConfiguration,
                         applications: [RunningApplicationInfo],
                         processes: [RunningProcessInfo], activeAgents: Set<CodingAgent> = []) -> [AutomationMatch] {
-        guard configuration.isEnabled else { return [] }
         var matches: [AutomationMatch] = []
         let openBundles = Set(applications.map(\.bundleIdentifier))
 

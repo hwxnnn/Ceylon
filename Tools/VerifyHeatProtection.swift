@@ -68,23 +68,22 @@ struct VerifyHeatProtection {
         try child.run()
         defer { if child.isRunning { child.terminate(); child.waitUntilExit() } }
         let automatic = AwakeModel(defaults: defaults, thermalStateProvider: { state })
-        defer { automatic.automation.isEnabled = false; automatic.setAwake(false) }
+        defer { automatic.setAwake(false) }
         automatic.keepDisplayOn = true
         automatic.automation.appsEnabled = false
         automatic.automation.agentsEnabled = false
         automatic.automation.commands = [CommandRule(command: binary.path)]
         automatic.automation.gracePeriod = .immediately
-        automatic.automation.isEnabled = true
-        try waitUntil { automatic.isAwake && automatic.isAutomaticallyAwake }
-        try checkAssertions(awake: true, display: true)
+        automatic.duration = .automatic
         automatic.setAwake(true)
+        try waitUntil { automatic.isAwake && automatic.isAutoSession }
+        try checkAssertions(awake: true, display: true)
         state = .critical
         NotificationCenter.default.post(name: ProcessInfo.thermalStateDidChangeNotification, object: ProcessInfo.processInfo)
         try waitUntil { !automatic.isAwake }
-        try require(automatic.isAutomaticallyAwake && automatic.isManuallyAwake, "Pausing lost session ownership.")
+        try require(automatic.isAutoSession && !automatic.automaticMatches.isEmpty, "Pausing cleared the Auto session or its match.")
         try require(automatic.automationStatus == "Paused by Heat Protection", "Automatic status didn't explain the pause.")
         try checkAssertions(awake: false, display: false)
-        automatic.setAwake(false)
         state = .fair
         NotificationCenter.default.post(name: ProcessInfo.thermalStateDidChangeNotification, object: ProcessInfo.processInfo)
         try waitUntil { automatic.isAwake }
@@ -94,11 +93,11 @@ struct VerifyHeatProtection {
         try waitUntil { !automatic.isAwake }
         child.terminate()
         child.waitUntilExit()
-        try waitUntil { !automatic.isAutomaticallyAwake }
+        try waitUntil { automatic.automaticMatches.isEmpty }
         state = .nominal
         NotificationCenter.default.post(name: ProcessInfo.thermalStateDidChangeNotification, object: ProcessInfo.processInfo)
         try waitUntil { automatic.thermalState == .nominal }
-        try require(!automatic.isAwake, "Cooling restarted an ended automatic session.")
+        try require(automatic.isAutoSession && !automatic.isAwake, "Cooling held the Mac awake without an Auto match.")
         try checkAssertions(awake: false, display: false)
     }
 

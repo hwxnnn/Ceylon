@@ -6,13 +6,11 @@ final class PowerAssertions {
     private var display: IOPMAssertionID = 0
     private var userActivity: IOPMAssertionID = 0
 
-    func start(keepDisplayOn: Bool, keepUserActive: Bool = false) throws {
+    func preventIdleSystemSleep() throws {
         if system == 0 {
             system = try make(type: kIOPMAssertionTypePreventUserIdleSystemSleep,
                               reason: "Ceylon is keeping this Mac awake")
         }
-        try updateDisplay(keepOn: keepDisplayOn)
-        try updateUserActivity(keepActive: keepUserActive)
     }
 
     func updateDisplay(keepOn: Bool) throws {

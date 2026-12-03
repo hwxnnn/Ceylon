@@ -1,5 +1,5 @@
 // Ceylon agent activity adapter. Lifecycle metadata only; no prompts or tool arguments.
-import { mkdirSync, writeFileSync, renameSync } from "node:fs";
+import { mkdirSync, writeFileSync, renameSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
@@ -13,10 +13,14 @@ function monitor() {
       mkdirSync(root, { recursive: true, mode: 0o700 });
       const hash = createHash("sha256").update(session).digest("hex");
       const file = join(root, `opencode-${process.pid}-${hash}.json`);
+      if (!(state.busy && state.pending.size === 0)) {
+        rmSync(file, { force: true });
+        return;
+      }
       const temporary = `${file}.tmp`;
       writeFileSync(temporary, JSON.stringify({ version: 1, family: "opencode", session,
         pid: process.pid, startedAt, updatedAt: Date.now() / 1000,
-        working: state.busy && state.pending.size === 0 }), { mode: 0o600 });
+        working: true }), { mode: 0o600 });
       renameSync(temporary, file);
     } catch { /* Keep the agent running if Ceylon's state directory is unavailable. */ }
   }

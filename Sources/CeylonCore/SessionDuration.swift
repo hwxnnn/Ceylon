@@ -1,6 +1,7 @@
 import Foundation
 
 enum SessionDuration: Int, CaseIterable, Identifiable {
+    case automatic = -1
     case indefinitely = 0
     case fifteenMinutes = 900
     case thirtyMinutes = 1800
@@ -11,6 +12,7 @@ enum SessionDuration: Int, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
+        case .automatic: "Auto"
         case .indefinitely: "Until turned off"
         case .fifteenMinutes: "15 minutes"
         case .thirtyMinutes: "30 minutes"
@@ -20,7 +22,7 @@ enum SessionDuration: Int, CaseIterable, Identifiable {
     }
 
     func deadline(from date: Date) -> Date? {
-        self == .indefinitely ? nil : date.addingTimeInterval(TimeInterval(rawValue))
+        rawValue > 0 ? date.addingTimeInterval(TimeInterval(rawValue)) : nil
     }
 
     static func countdown(to deadline: Date, at now: Date) -> String {
