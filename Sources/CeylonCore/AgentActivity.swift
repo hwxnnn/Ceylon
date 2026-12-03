@@ -109,7 +109,7 @@ final class AgentActivityDetector: @unchecked Sendable {
                     if let state = AgentActivityRecord.working(Data(lines[index]), codex: codex) { return state }
                 }
             }
-            let leading = lines.first.map(Data.init) ?? Data()
+            let leading = lines.first.map { Data($0) } ?? Data()
             suffix = leading.count <= 2_097_152 ? leading : Data()
             skipLast = leading.count > 2_097_152
             end = start
