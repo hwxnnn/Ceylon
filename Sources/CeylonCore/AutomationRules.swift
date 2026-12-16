@@ -101,7 +101,8 @@ struct AutomationConfiguration: Codable, Equatable {
         commandsEnabled = try values.decodeIfPresent(Bool.self, forKey: .commandsEnabled) ?? true
         applications = try values.decodeIfPresent([ApplicationRule].self, forKey: .applications) ?? []
         commands = try values.decodeIfPresent([CommandRule].self, forKey: .commands) ?? []
-        gracePeriod = try values.decodeIfPresent(AutomationGracePeriod.self, forKey: .gracePeriod) ?? .thirtySeconds
+        // A delay from a newer version must not discard the rest of the saved configuration.
+        gracePeriod = (try? values.decode(AutomationGracePeriod.self, forKey: .gracePeriod)) ?? .thirtySeconds
     }
 }
 

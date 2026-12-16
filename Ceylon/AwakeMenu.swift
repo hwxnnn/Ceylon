@@ -149,7 +149,7 @@ struct AwakeMenu: View {
     }
 
     private var sessionDetail: String? {
-        if let reason = model.pauseReason { return reason.detail }
+        if let reason = model.pauseReason { return reason.detail(hasActiveSession: model.hasActiveSession) }
         if model.waitingForLidProtection { return "Waiting for lid protection" }
         if model.isAutoSession { return automaticDetail }
         if model.isAwake && model.isManuallyAwake {

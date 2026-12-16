@@ -2,6 +2,15 @@ import XCTest
 @testable import CeylonCore
 
 final class PowerProtectionTests: XCTestCase {
+    func testMenuPauseDetailOnlyOffersToResumeActiveSessions() {
+        for reason: KeepAwakePauseReason in [.lowBattery, .powerAdapterRequired] {
+            XCTAssertEqual(reason.detail(hasActiveSession: false), "Connect power to start")
+            XCTAssertEqual(reason.detail(hasActiveSession: true), "Connect power to resume")
+        }
+        XCTAssertEqual(KeepAwakePauseReason.heatProtection.detail(hasActiveSession: false), "Cool down before starting")
+        XCTAssertEqual(KeepAwakePauseReason.heatProtection.detail(hasActiveSession: true), "Keep-awake paused")
+    }
+
     func testBatteryLimitIncludesThresholdAndZeroButNotHigherCharge() {
         let policy = PowerProtectionPolicy(powerAdapterOnly: false, lowBatteryProtectionEnabled: true,
                                            lowBatteryThreshold: .twentyPercent)

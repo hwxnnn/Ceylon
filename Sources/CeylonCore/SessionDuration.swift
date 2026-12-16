@@ -33,3 +33,18 @@ enum SessionDuration: Int, CaseIterable, Identifiable {
         return String(format: "%d:%02d", seconds / 60, seconds % 60)
     }
 }
+
+/// What a timed session does when its countdown reaches zero.
+enum CountdownEndAction: String, CaseIterable, Identifiable {
+    case setToAuto
+    case sleep
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .setToAuto: "Set to Auto"
+        case .sleep: "Go to sleep"
+        }
+    }
+}

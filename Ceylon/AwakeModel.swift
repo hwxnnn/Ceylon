@@ -66,7 +66,7 @@ final class AwakeModel: ObservableObject {
     @Published var duration: SessionDuration {
         didSet {
             defaults.set(duration.rawValue, forKey: "duration")
-            if hasActiveSession && duration != oldValue { setAwake(true) }
+            if hasActiveSession && duration != session.duration { setAwake(true) }
         }
     }
     @Published var keepDisplayOn: Bool {
@@ -104,6 +104,9 @@ final class AwakeModel: ObservableObject {
     }
     @Published var showMenuBarCountdown: Bool {
         didSet { defaults.set(showMenuBarCountdown, forKey: "showMenuBarCountdown") }
+    }
+    @Published var countdownEndAction: CountdownEndAction {
+        didSet { defaults.set(countdownEndAction.rawValue, forKey: "countdownEndAction") }
     }
 
     private let defaults: UserDefaults
@@ -153,6 +156,7 @@ final class AwakeModel: ObservableObject {
         powerAdapterOnly = defaults.bool(forKey: "powerAdapterOnly")
         endSessionOnSleep = defaults.bool(forKey: "endSessionOnSleep")
         showMenuBarCountdown = defaults.bool(forKey: "showMenuBarCountdown")
+        countdownEndAction = defaults.string(forKey: "countdownEndAction").flatMap(CountdownEndAction.init(rawValue:)) ?? .sleep
         allowsMonitoring = monitorAutomatically
         duration = SessionDuration(rawValue: defaults.integer(forKey: "duration")) ?? .indefinitely
         keepDisplayOn = defaults.bool(forKey: "keepDisplayOn")
@@ -228,7 +232,7 @@ final class AwakeModel: ObservableObject {
             Log.automation.notice("Automatic matches: \(summary, privacy: .public)")
         }
         automaticMatches = current
-        updateAutomaticSession()
+        updateAutomaticSession(completedScan: true)
     }
 
     func setAwake(_ enabled: Bool) {
@@ -252,7 +256,12 @@ final class AwakeModel: ObservableObject {
         let currentPowerSource = powerSourceProvider()
         if powerSource != currentPowerSource { powerSource = currentPowerSource }
         let previous = isAwake
-        let desired = !isShuttingDown && pauseReason == nil && session.isAwake(at: Date())
+        let now = Date()
+        if !isShuttingDown, let deadline, now >= deadline {
+            finishCountdown(at: now)
+            return
+        }
+        let desired = !isShuttingDown && pauseReason == nil && session.isAwake(at: now)
         if desired {
             do {
                 try assertions.preventIdleSystemSleep()
@@ -405,22 +414,23 @@ final class AwakeModel: ObservableObject {
         return succeeded
     }
 
-    private func updateAutomaticSession() {
+    private func updateAutomaticSession(completedScan: Bool = false) {
         session.updateAutomatic(hasMatch: !automaticMatches.isEmpty,
                                 enabled: automation.hasEnabledConditions,
-                                grace: automation.gracePeriod, now: Date())
+                                grace: automation.gracePeriod, now: Date(), completedScan: completedScan)
         scheduleAutomaticExpiry()
         updatePowerState()
     }
 
     private func scheduleAutomaticExpiry() {
         automaticExpiryTask?.cancel()
-        guard let expiry = session.automaticDeadline, expiry > Date() else { return }
+        guard let expiry = [session.automaticDeadline, session.automaticHandoffDeadline].compactMap({ $0 }).min(),
+              expiry > Date() else { return }
         automaticExpiryTask = Task { [weak self] in
             do {
                 try await Task.sleep(for: .seconds(max(0, expiry.timeIntervalSinceNow)))
                 try Task.checkCancellation()
-                self?.updatePowerState()
+                self?.updateAutomaticSession()
             } catch { /* New matches or a settings change cancel the grace period. */ }
         }
     }
@@ -518,11 +528,8 @@ final class AwakeModel: ObservableObject {
     }
 
     private func tick() {
-        if let deadline, Date() >= deadline { setAwake(false) }
-        else {
-            updatePowerState()
-            if isAwake { reconcile() }
-        }
+        updatePowerState()
+        if isAwake { reconcile() }
         refreshServices()
     }
 
@@ -533,8 +540,24 @@ final class AwakeModel: ObservableObject {
             do {
                 try await Task.sleep(for: .seconds(max(0, deadline.timeIntervalSinceNow)))
                 try Task.checkCancellation()
-                self?.setAwake(false)
+                self?.updatePowerState()
             } catch { /* A changed duration or stopped session cancels expiry. */ }
+        }
+    }
+
+    /// Move to Auto before re-evaluating power, so an asynchronous scan cannot interrupt the hold.
+    func finishCountdown(at now: Date) {
+        let waitForScan = allowsMonitoring && isAwake && pauseReason == nil && automation.hasEnabledConditions
+        guard session.finishCountdown(action: countdownEndAction, now: now, waitForScan: waitForScan) else { return }
+        deadline = nil
+        scheduleExpiry()
+        if isAutoSession {
+            duration = .automatic
+            Log.power.notice("Countdown ended; switching to Auto.")
+            configureAutomation()
+        } else {
+            Log.power.notice("Countdown ended.")
+            updatePowerState()
         }
     }
 

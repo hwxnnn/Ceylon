@@ -27,8 +27,14 @@ enum KeepAwakePauseReason {
         }
     }
 
-    var detail: String {
-        switch self {
+    func detail(hasActiveSession: Bool) -> String {
+        guard hasActiveSession else {
+            switch self {
+            case .heatProtection: return "Cool down before starting"
+            case .lowBattery, .powerAdapterRequired: return "Connect power to start"
+            }
+        }
+        return switch self {
         case .heatProtection: "Keep-awake paused"
         case .lowBattery, .powerAdapterRequired: "Connect power to resume"
         }

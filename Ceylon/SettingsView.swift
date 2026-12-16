@@ -90,8 +90,21 @@ struct SettingsView: View {
             }
             GridRow(alignment: .firstTextBaseline) {
                 Text("Sessions:")
-                Toggle("End manual sessions when Mac sleeps", isOn: $model.endSessionOnSleep)
-                    .help("Ends the manual session when the Mac goes to sleep, so it won’t resume after waking. Automatic rules remain enabled. Closing the lid won’t end a session if closed-lid mode prevents sleep.")
+                VStack(alignment: .leading, spacing: 12) {
+                    Toggle("End manual sessions when Mac sleeps", isOn: $model.endSessionOnSleep)
+                        .help("Ends the manual session when the Mac goes to sleep, so it won’t resume after waking. Automatic rules remain enabled. Closing the lid won’t end a session if closed-lid mode prevents sleep.")
+                    HStack(spacing: 8) {
+                        Text("When countdown ends:")
+                        Picker("When countdown ends", selection: $model.countdownEndAction) {
+                            ForEach(CountdownEndAction.allCases) { action in
+                                Text(action.title).tag(action)
+                            }
+                        }
+                        .labelsHidden()
+                        .fixedSize()
+                    }
+                    .help("Set to Auto checks for matching rules before releasing the hold. Go to sleep ends the session and lets the Mac sleep normally.")
+                }
             }
             GridRow(alignment: .firstTextBaseline) {
                 Text("Menu bar:")

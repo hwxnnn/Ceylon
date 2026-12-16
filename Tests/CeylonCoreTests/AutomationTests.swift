@@ -169,6 +169,19 @@ final class AutomationTests: XCTestCase {
         XCTAssertNil(object["isEnabled"])
     }
 
+    func testUnrecognizedGracePeriodPreservesValidPreferences() throws {
+        var config = AutomationConfiguration()
+        config.agentsEnabled = false
+        config.commandsEnabled = false
+        config.applications = [ApplicationRule(name: "Editor", bundleIdentifier: "test.editor", path: "/Applications/Editor.app")]
+        var settings = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(config)) as? [String: Any])
+        for unknown: Any in [120, "longer", NSNull()] {
+            settings["gracePeriod"] = unknown
+            let data = try JSONSerialization.data(withJSONObject: settings)
+            XCTAssertEqual(try JSONDecoder().decode(AutomationConfiguration.self, from: data), config)
+        }
+    }
+
     func testGracePeriodDoesNotExtendOnEachPollAndNewMatchCancelsExpiry() {
         var state = KeepAwakeSession()
         state.setDuration(.automatic, now: now)
