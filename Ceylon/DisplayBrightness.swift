@@ -11,17 +11,17 @@ final class BuiltInDisplayBrightness: DisplayBrightness {
     private let framework = dlopen(
         "/System/Library/PrivateFrameworks/DisplayServices.framework/DisplayServices", RTLD_LAZY | RTLD_LOCAL
     )
-    private var displayID: CGDirectDisplayID?
 
-    init() {
-        // Cache while the panel is online; closing the lid can remove it from the display list.
-        displayID = builtInDisplay()
+    var onlineDisplays: OnlineDisplays {
+        guard let displays = displayIDs() else { return .unknown }
+        let builtIns = displays.filter { CGDisplayIsBuiltin($0) != 0 }
+        if builtIns.isEmpty { return .externalOnly }
+        return builtIns.count == displays.count ? .builtInOnly : .both
     }
 
     func brightness() throws -> Float {
         guard let framework, let symbol = dlsym(framework, "DisplayServicesGetBrightness"),
-              let display = displayID ?? builtInDisplay() else { throw failure() }
-        displayID = display
+              let display = builtInDisplay() else { throw failure() }
         let getBrightness = unsafeBitCast(symbol, to: GetBrightness.self)
         var value: Float = 0
         guard getBrightness(display, &value) == 0, value.isFinite, (0...1).contains(value) else {
@@ -32,23 +32,28 @@ final class BuiltInDisplayBrightness: DisplayBrightness {
 
     func setBrightness(_ value: Float) throws {
         guard let framework, let symbol = dlsym(framework, "DisplayServicesSetBrightness"),
-              let display = displayID ?? builtInDisplay() else { throw failure() }
-        displayID = display
+              let display = builtInDisplay() else { throw failure() }
         let setBrightness = unsafeBitCast(symbol, to: SetBrightness.self)
         guard setBrightness(display, value) == 0 else { throw failure() }
     }
 
     private func builtInDisplay() -> CGDirectDisplayID? {
+        displayIDs()?.first { CGDisplayIsBuiltin($0) != 0 }
+    }
+
+    private func displayIDs() -> [CGDirectDisplayID]? {
         var count: UInt32 = 0
         guard CGGetOnlineDisplayList(0, nil, &count) == .success, count > 0 else { return nil }
-        var displays = [CGDirectDisplayID](repeating: 0, count: Int(count))
-        guard CGGetOnlineDisplayList(count, &displays, &count) == .success else { return nil }
-        return displays.prefix(Int(count)).first { CGDisplayIsBuiltin($0) != 0 }
+        // One spare slot lets us detect an added monitor instead of using a truncated list.
+        let expected = count
+        var displays = [CGDirectDisplayID](repeating: 0, count: Int(expected) + 1)
+        guard CGGetOnlineDisplayList(expected + 1, &displays, &count) == .success, count == expected else { return nil }
+        return Array(displays.prefix(Int(count)))
     }
 
     private func failure() -> Error {
         NSError(domain: "Ceylon.Display", code: 1, userInfo: [
-            NSLocalizedDescriptionKey: "macOS couldn’t adjust the built-in display brightness for closed-lid mode."
+            NSLocalizedDescriptionKey: String(localized: "macOS couldn’t adjust the built-in display brightness for closed-lid mode.")
         ])
     }
 

@@ -76,14 +76,15 @@ final class HelperServer: NSObject, NSXPCListenerDelegate {
         }
     }
 
-    func end(_ id: UUID, reply: @escaping (String?) -> Void) {
+    func end(_ id: UUID, reply: @escaping (Bool, String?) -> Void) {
         queue.async {
-            guard self.owner == nil || self.owner == id else { reply(nil); return }
+            guard self.owner == nil || self.owner == id else { reply(false, nil); return }
+            let owned = self.owner == id
             do {
                 try self.lease.stop()
                 self.owner = nil
-                reply(nil)
-            } catch { reply(error.localizedDescription) }
+                reply(owned, nil)
+            } catch { reply(false, error.localizedDescription) }
         }
     }
 
@@ -97,7 +98,7 @@ final class HelperServer: NSObject, NSXPCListenerDelegate {
             }
             self.recover()
             guard !self.lease.hasPendingRestore else {
-                reply("Ceylon’s helper couldn’t restore the sleep setting before updating.")
+                reply("Ceylon couldn’t restore the sleep setting before updating.")
                 return
             }
             reply(nil)
@@ -144,7 +145,8 @@ final class ClientSession: NSObject, CeylonHelperProtocol {
 
     init(server: HelperServer, id: UUID) { self.server = server; self.id = id }
     func renewLease(reply: @escaping (String?) -> Void) { server.renew(id, reply: reply) }
-    func endLease(reply: @escaping (String?) -> Void) { server.end(id, reply: reply) }
+    func endLease(reply: @escaping (String?) -> Void) { server.end(id) { _, message in reply(message) } }
+    func endLeaseReportingOwnership(reply: @escaping (Bool, String?) -> Void) { server.end(id, reply: reply) }
     func codeIdentity(reply: @escaping (String?) -> Void) { server.codeIdentity(reply: reply) }
     func exitForUpdate(reply: @escaping (String?) -> Void) { server.exitForUpdate(id, reply: reply) }
 }

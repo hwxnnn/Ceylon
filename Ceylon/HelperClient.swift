@@ -8,7 +8,7 @@ protocol ClosedLidHelper: AnyObject {
     func register() throws
     func unregister() async throws
     func renew() async throws
-    func end() async throws
+    func end() async throws -> Bool
     func disconnect()
 }
 
@@ -33,8 +33,15 @@ final class HelperClient: ClosedLidHelper {
         Log.helper.notice("Unregistered the helper.")
     }
 
-    func renew() async throws { try await perform { $0.renewLease(reply: $1) } }
-    func end() async throws { try await perform { $0.endLease(reply: $1) } }
+    private typealias LeaseRequest = (CeylonHelperProtocol, @escaping (Bool, String?) -> Void) -> Void
+
+    func renew() async throws {
+        _ = try await perform { proxy, reply in proxy.renewLease { reply($0 == nil, $0) } }
+    }
+
+    func end() async throws -> Bool {
+        try await perform { $0.endLeaseReportingOwnership(reply: $1) }
+    }
 
     func disconnect() {
         connectionID = nil
@@ -42,25 +49,29 @@ final class HelperClient: ClosedLidHelper {
         connection = nil
     }
 
-    private func perform(_ request: @escaping (CeylonHelperProtocol, @escaping (String?) -> Void) -> Void) async throws {
+    private func perform(_ request: @escaping LeaseRequest) async throws -> Bool {
         guard status == .enabled else {
-            throw Self.error(1, "Allow Ceylon in System Settings → General → Login Items & Extensions, then try again.")
+            throw Self.error(1, String(localized: "Allow Ceylon in System Settings → General → Login Items & Extensions, then try again."))
         }
         do {
-            try await performOnce(request)
+            return try await performOnce(request)
         } catch where Self.isConnectionFailure(error) {
             // The helper exits when idle; launchd starts it again for the next connection.
             Log.helper.info("Helper connection ended; retrying once.")
             disconnect()
             onConnectionLoss?()
-            try await performOnce(request)
+            return try await performOnce(request)
         }
     }
 
-    private func performOnce(_ request: @escaping (CeylonHelperProtocol, @escaping (String?) -> Void) -> Void) async throws {
+    private func performOnce(_ request: @escaping LeaseRequest) async throws -> Bool {
         let connection = try await verifiedConnection()
-        if let message = try await call(connection, request) { throw Self.error(4, message) }
+        let (owned, message): (Bool, String?) = try await call(connection) { proxy, reply in
+            request(proxy) { owned, message in reply((owned, message)) }
+        }
+        if let message { throw Self.error(4, Self.localized(message)) }
         guard self.connection === connection else { throw CocoaError(.xpcConnectionInterrupted) }
+        return owned
     }
 
     /// Connects to the helper, replacing it first if it isn't the one bundled with this copy of the app.
@@ -76,7 +87,7 @@ final class HelperClient: ClosedLidHelper {
             Log.helper.notice("Replacing an outdated helper.")
             if let message = try await call(connection, { $0.exitForUpdate(reply: $1) }) {
                 connection.invalidate()
-                throw Self.error(5, message)
+                throw Self.error(5, Self.localized(message))
             }
             connection.invalidate()
             try await Task.sleep(for: .seconds(1))
@@ -109,19 +120,19 @@ final class HelperClient: ClosedLidHelper {
         return connection
     }
 
-    private func call(_ connection: NSXPCConnection,
-                      _ request: @escaping (CeylonHelperProtocol, @escaping (String?) -> Void) -> Void) async throws -> String? {
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<String?, Error>) in
+    private func call<T: Sendable>(_ connection: NSXPCConnection,
+                                  _ request: @escaping (CeylonHelperProtocol, @escaping (T) -> Void) -> Void) async throws -> T {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<T, Error>) in
             let completion = RequestCompletion(continuation)
             // Bound the request even if launchd cannot start the helper.
             DispatchQueue.main.asyncAfter(deadline: .now() + 8) {
-                completion.finish(.failure(Self.error(2, "Ceylon’s helper didn’t respond. Check its approval in Login Items & Extensions.")))
+                completion.finish(.failure(Self.error(2, String(localized: "Ceylon didn’t respond. Check that it’s allowed in Login Items & Extensions."))))
             }
             let proxy = connection.remoteObjectProxyWithErrorHandler { error in
                 completion.finish(.failure(error))
             } as? CeylonHelperProtocol
             guard let proxy else {
-                completion.finish(.failure(Self.error(3, "Ceylon couldn’t connect to its helper.")))
+                completion.finish(.failure(Self.error(3, String(localized: "Ceylon couldn’t connect. Try again."))))
                 return
             }
             request(proxy) { completion.finish(.success($0)) }
@@ -134,18 +145,29 @@ final class HelperClient: ClosedLidHelper {
             [CocoaError.Code.xpcConnectionInterrupted.rawValue, CocoaError.Code.xpcConnectionInvalid.rawValue].contains(error.code)
     }
 
+    /// The helper runs outside the app bundle and replies in English, so its messages are translated here.
+    /// A number, such as an exit status, is looked up as %@.
+    nonisolated static func localized(_ message: String) -> String {
+        guard let number = message.firstMatch(of: #/\d+/#) else {
+            return Bundle.main.localizedString(forKey: message, value: message, table: nil)
+        }
+        let key = message.replacingCharacters(in: number.range, with: "%@")
+        let format = Bundle.main.localizedString(forKey: key, value: nil, table: nil)
+        return format == key ? message : String(format: format, String(number.output))
+    }
+
     private nonisolated static func error(_ code: Int, _ message: String) -> NSError {
         NSError(domain: "Ceylon.Helper", code: code, userInfo: [NSLocalizedDescriptionKey: message])
     }
 }
 
-private final class RequestCompletion: @unchecked Sendable {
+private final class RequestCompletion<T: Sendable>: @unchecked Sendable {
     private let lock = NSLock()
-    private var continuation: CheckedContinuation<String?, Error>?
+    private var continuation: CheckedContinuation<T, Error>?
 
-    init(_ continuation: CheckedContinuation<String?, Error>) { self.continuation = continuation }
+    init(_ continuation: CheckedContinuation<T, Error>) { self.continuation = continuation }
 
-    func finish(_ result: Result<String?, Error>) {
+    func finish(_ result: Result<T, Error>) {
         lock.lock()
         let pending = continuation
         continuation = nil

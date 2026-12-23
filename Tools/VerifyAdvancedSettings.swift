@@ -12,7 +12,7 @@ struct VerifyAdvancedSettings {
     }
 
     @MainActor private static func verify() throws {
-        let suite = "com.ceylon.AdvancedSettings.verify.\(UUID().uuidString)"
+        let suite = FileManager.default.temporaryDirectory.path + "/com.ceylon.AdvancedSettings.verify.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         var power = PowerSourceState(source: .powerAdapter, batteryPercentage: 80)

@@ -11,7 +11,7 @@ struct VerifyHeatProtection {
     }
 
     @MainActor private static func verify() throws {
-        let suite = "com.ceylon.HeatProtection.verify.\(UUID().uuidString)"
+        let suite = FileManager.default.temporaryDirectory.path + "/com.ceylon.HeatProtection.verify.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         var state = ProcessInfo.ThermalState.nominal

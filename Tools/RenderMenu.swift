@@ -15,7 +15,7 @@ struct RenderMenu {
             ("dark", ColorScheme.dark, NSAppearance.Name.darkAqua)
         ] {
             for state in ["idle", "indefinitely", "timed", "automatic", "waiting", "cooling", "battery", "adapter", "error"] {
-                let suite = "com.ceylon.MenuPreview.\(UUID().uuidString)"
+                let suite = FileManager.default.temporaryDirectory.path + "/com.ceylon.MenuPreview.\(UUID().uuidString)"
                 let defaults = UserDefaults(suiteName: suite)!
                 defer { defaults.removePersistentDomain(forName: suite) }
                 let model = AwakeModel(defaults: defaults, monitorAutomatically: false,

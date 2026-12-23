@@ -148,6 +148,76 @@ final class AgentSignalTests: XCTestCase {
         XCTAssertThrowsError(try CursorHookConfiguration.merging(Data(#"{"hooks":[]}"#.utf8), command: command))
     }
 
+    func testAntigravityDesktopAndCLIProcessesAreRecognized() {
+        XCTAssertEqual(process("/Applications/Antigravity.app/Contents/MacOS/Antigravity").codingAgent, .antigravityDesktop)
+        XCTAssertEqual(process("/Applications/Antigravity.app/Contents/Resources/bin/language_server").codingAgent, .antigravityDesktop)
+        XCTAssertEqual(process("/opt/homebrew/Caskroom/antigravity-cli/1.5.22/antigravity").codingAgent, .antigravityCLI)
+        XCTAssertEqual(process("/usr/local/bin/agy").codingAgent, .antigravityCLI)
+        XCTAssertNil(process("/Applications/Other.app/Contents/Resources/bin/language_server").codingAgent)
+        XCTAssertNil(process("/Applications/Antigravity.app/Contents/Frameworks/Antigravity Helper.app/Contents/MacOS/Antigravity Helper").codingAgent)
+    }
+
+    func testAntigravitySignalsMapToDesktopOrCLIOwner() throws {
+        let store = AgentSignalStore(directory: try directory())
+        try store.write(AgentSignal(family: "antigravity", session: "c1", pid: 10, startedAt: 900, updatedAt: 800, working: true))
+        let server = process("/Applications/Antigravity.app/Contents/Resources/bin/language_server", pid: 10, parent: 5)
+        let app = process("/Applications/Antigravity.app/Contents/MacOS/Antigravity", pid: 5)
+        // Hook leases survive long tool runs for five minutes.
+        XCTAssertEqual(store.activeAgents(processes: [server, app], applications: [], now: now, startTime: { _ in 900 }), [.antigravityDesktop])
+        XCTAssertEqual(store.activeAgents(processes: [process("/opt/bin/antigravity")], applications: [], now: now,
+                                          startTime: { _ in 900 }), [.antigravityCLI])
+        XCTAssertTrue(store.activeAgents(processes: [process("/opt/bin/antigravity")], applications: [],
+                                         now: Date(timeIntervalSince1970: 1_200), startTime: { _ in 900 }).isEmpty)
+    }
+
+    func testAntigravityLifecycleEvents() {
+        for event in ["PreInvocation", "PostInvocation", "PostToolUse"] {
+            XCTAssertEqual(AntigravityActivityEvent.working(event, payload: [:]), true)
+        }
+        XCTAssertEqual(AntigravityActivityEvent.working("Stop", payload: ["terminationReason": "USER_CANCELED"]), false)
+        // A command still running in the background brings Antigravity back when it finishes.
+        XCTAssertEqual(AntigravityActivityEvent.working("Stop", payload: ["terminationReason": "NO_TOOL_CALL", "fullyIdle": false]), true)
+        XCTAssertEqual(AntigravityActivityEvent.working("Stop", payload: ["terminationReason": "NO_TOOL_CALL", "fullyIdle": true]), false)
+        XCTAssertEqual(AntigravityActivityEvent.working("Stop", payload: ["terminationReason": "USER_CANCELED", "fullyIdle": false]), false)
+        XCTAssertNil(AntigravityActivityEvent.working("SessionStart", payload: [:]))
+        XCTAssertNil(AntigravityActivityEvent.working("PreToolUse", payload: [:]))
+    }
+
+    func testAntigravityHooksMergePreserveOtherHooksAndRemoveCleanly() throws {
+        let command = "'/Applications/Ceylon.app/Contents/MacOS/Ceylon' --ceylon-antigravity-hook"
+        let original = Data(#"{"lint":{"PostToolUse":[{"matcher":"run_command","hooks":[{"command":"./lint.sh"}]}]}}"#.utf8)
+        let merged = try AntigravityHookConfiguration.merging(original, command: command)
+        XCTAssertEqual(merged, try AntigravityHookConfiguration.merging(merged, command: command))
+        XCTAssertTrue(AntigravityHookConfiguration.containsCeylonHook(merged))
+        let config = try XCTUnwrap(JSONSerialization.jsonObject(with: merged) as? [String: Any])
+        XCTAssertNotNil(config["lint"])
+        let hook = try XCTUnwrap(config["ceylon-activity"] as? [String: Any])
+        XCTAssertNil(hook["PreToolUse"])
+        XCTAssertEqual((hook["PostToolUse"] as? [[String: Any]])?.first?["matcher"] as? String, "*")
+        XCTAssertEqual((hook["Stop"] as? [[String: Any]])?.first?["command"] as? String, command)
+        let removed = try XCTUnwrap(AntigravityHookConfiguration.removing(merged))
+        XCTAssertEqual(try JSONSerialization.jsonObject(with: removed) as? NSDictionary,
+                       try JSONSerialization.jsonObject(with: original) as? NSDictionary)
+        XCTAssertNil(try AntigravityHookConfiguration.removing(AntigravityHookConfiguration.merging(nil, command: command)))
+        XCTAssertThrowsError(try AntigravityHookConfiguration.merging(Data("[]".utf8), command: command))
+    }
+
+    func testAntigravityInstallerCreatesAndRemovesSharedHooksFile() throws {
+        let root = try directory()
+        let resources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("AgentIntegrations")
+        try FileManager.default.createDirectory(at: root.appendingPathComponent(".gemini/config"), withIntermediateDirectories: true)
+        let installer = AgentIntegrationInstaller(home: root, resources: resources,
+            executable: URL(fileURLWithPath: "/Applications/Ceylon.app/Contents/MacOS/Ceylon"))
+        XCTAssertEqual(installer.availableTools, [.antigravity])
+        try installer.install()
+        XCTAssertEqual(installer.installedTools, [.antigravity])
+        let hooks = root.appendingPathComponent(".gemini/config/hooks.json")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: hooks.appendingPathExtension("ceylon-backup").path))
+        try installer.uninstall()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: hooks.path))
+    }
+
     func testCursorIdleAndCompletionEventsDoNotStartWork() {
         XCTAssertNil(CursorActivityEvent.working("sessionStart", payload: [:]))
         XCTAssertEqual(CursorActivityEvent.working("beforeSubmitPrompt", payload: [:]), true)
@@ -166,7 +236,7 @@ final class AgentSignalTests: XCTestCase {
         try FileManager.default.createDirectory(at: cursor.deletingLastPathComponent(), withIntermediateDirectories: true)
         let original = Data(#"{"version":1,"hooks":{"stop":[{"command":"keep-me"}]}}"#.utf8)
         try original.write(to: cursor)
-        for folder in ["opencode", "pi"] {
+        for folder in ["opencode", "pi", ".gemini/config"] {
             try FileManager.default.createDirectory(at: root.appendingPathComponent(folder), withIntermediateDirectories: true)
         }
         let installer = AgentIntegrationInstaller(home: root, resources: resources,
@@ -232,5 +302,79 @@ final class AgentSignalTests: XCTestCase {
             executable: URL(fileURLWithPath: "/Applications/Ceylon.app/Contents/MacOS/Ceylon"))
         XCTAssertThrowsError(try installer.install())
         XCTAssertEqual(try Data(contentsOf: file), custom)
+    }
+
+    func testCursorCLILauncherWithSystemCAFlagIsRecognized() {
+        let script = "/Users/me/.local/share/cursor-agent/versions/1/index.js"
+        let node = "/Users/me/.local/share/cursor-agent/versions/1/node"
+        XCTAssertEqual(process(node, arguments: ["cursor-agent", "--use-system-ca", script]).codingAgent, .cursorCLI)
+        XCTAssertEqual(process(node, arguments: ["cursor-agent", script]).codingAgent, .cursorCLI)
+        XCTAssertNil(process(node, arguments: ["node", "--use-system-ca", "/tmp/index.js"]).codingAgent)
+    }
+
+    private func installer(home: URL) -> AgentIntegrationInstaller {
+        let resources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("AgentIntegrations")
+        return AgentIntegrationInstaller(home: home, resources: resources,
+            executable: URL(fileURLWithPath: "/Applications/Ceylon.app/Contents/MacOS/Ceylon"))
+    }
+
+    func testInvalidHooksFileDoesNotBlockOtherAgents() throws {
+        let root = try directory()
+        for folder in [".cursor", ".pi/agent", ".config/opencode", ".gemini/config"] {
+            try FileManager.default.createDirectory(at: root.appendingPathComponent(folder), withIntermediateDirectories: true)
+        }
+        let cursor = root.appendingPathComponent(".cursor/hooks.json")
+        let invalid = Data("{ // comment\n}".utf8)
+        try invalid.write(to: cursor)
+        let installer = installer(home: root)
+        XCTAssertThrowsError(try installer.install()) { XCTAssertTrue($0.localizedDescription.contains("Cursor")) }
+        XCTAssertEqual(try Data(contentsOf: cursor), invalid)
+        XCTAssertEqual(Set(installer.installedTools), [.opencode, .pi, .antigravity])
+        try Data().write(to: cursor)
+        try installer.install()
+        XCTAssertEqual(Set(installer.installedTools), Set(AgentIntegrationInstaller.Tool.allCases))
+    }
+
+    func testHooksAreWrittenThroughSymbolicLinks() throws {
+        let root = try directory()
+        let manager = FileManager.default
+        let dotfiles = root.appendingPathComponent("dotfiles")
+        try manager.createDirectory(at: dotfiles, withIntermediateDirectories: true)
+        for (folder, name) in [(".cursor", "cursor.json"), (".gemini/config", "antigravity.json")] {
+            let target = dotfiles.appendingPathComponent(name)
+            try Data("{}".utf8).write(to: target)
+            try manager.setAttributes([.posixPermissions: 0o644], ofItemAtPath: target.path)
+            try manager.createDirectory(at: root.appendingPathComponent(folder), withIntermediateDirectories: true)
+            try manager.createSymbolicLink(at: root.appendingPathComponent(folder + "/hooks.json"), withDestinationURL: target)
+        }
+        let installer = installer(home: root)
+        for installing in [true, false] {
+            if installing { try installer.install() } else { try installer.uninstall() }
+            XCTAssertEqual(installer.installedTools.count, installing ? 2 : 0)
+            for (folder, name) in [(".cursor", "cursor.json"), (".gemini/config", "antigravity.json")] {
+                let target = dotfiles.appendingPathComponent(name)
+                XCTAssertNoThrow(try manager.destinationOfSymbolicLink(atPath: root.appendingPathComponent(folder + "/hooks.json").path))
+                XCTAssertEqual(try String(contentsOf: target, encoding: .utf8).contains("Ceylon.app"), installing)
+                XCTAssertEqual(try manager.attributesOfItem(atPath: target.path)[.posixPermissions] as? Int, 0o644)
+            }
+        }
+    }
+
+    func testHookEditsKeepTheFormattingOfTheFile() throws {
+        let command = "'/Applications/Ceylon.app/Contents/MacOS/Ceylon'" + CursorHookConfiguration.suffix
+        for original in ["{\n    \"version\": 1,\n    \"hooks\": {\n        \"stop\": [\n            { \"command\": \"/bin/a, \\\"]}\\\"\", \"timeout\": 1.50 }\n        ],\n        \"zeta\": []\n    }\n}\n",
+                         #"{"version":1,"hooks":{"stop":[{"command":"existing"}],"beforeReadFile":[{"command":"check"}]},"custom":[1,{"a":null}]}"#] {
+            let merged = try CursorHookConfiguration.merging(Data(original.utf8), command: command)
+            XCTAssertTrue(CursorHookConfiguration.containsCeylonHook(merged))
+            XCTAssertEqual(try CursorHookConfiguration.merging(merged, command: command), merged)
+            XCTAssertEqual(String(decoding: try CursorHookConfiguration.removing(merged), as: UTF8.self), original)
+            let moved = try CursorHookConfiguration.merging(merged, command: "'/tmp/Ceylon'" + CursorHookConfiguration.suffix)
+            XCTAssertFalse(String(decoding: moved, as: UTF8.self).contains("/Applications/"))
+            XCTAssertEqual(String(decoding: try CursorHookConfiguration.removing(moved), as: UTF8.self), original)
+        }
+        let antigravity = "{\n  \"mine\" : {\"Stop\": []}\n}\n"
+        let merged = try AntigravityHookConfiguration.merging(Data(antigravity.utf8), command: "x" + AntigravityHookConfiguration.suffix)
+        XCTAssertEqual(try AntigravityHookConfiguration.removing(merged).map { String(decoding: $0, as: UTF8.self) }, antigravity)
     }
 }

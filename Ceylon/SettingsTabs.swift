@@ -5,9 +5,9 @@ enum SettingsTab: String, CaseIterable {
 
     var title: String {
         switch self {
-        case .general: "General"
-        case .smart: "Smart"
-        case .advanced: "Advanced"
+        case .general: String(localized: "General")
+        case .smart: String(localized: "Auto Awake")
+        case .advanced: String(localized: "Advanced")
         }
     }
 
@@ -21,9 +21,9 @@ enum SettingsTab: String, CaseIterable {
 
     var contentHeight: CGFloat {
         switch self {
-        case .general: 232
-        case .smart: 652
-        case .advanced: 330
+        case .general: 276
+        case .smart: 676
+        case .advanced: 406
         }
     }
 }

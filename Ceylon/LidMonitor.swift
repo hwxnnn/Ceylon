@@ -2,15 +2,20 @@ import Foundation
 import IOKit
 import IOKit.pwr_mgt
 
-/// Observe the root domain rather than polling or requesting input monitoring.
-final class LidMonitor {
+protocol LidStateProviding: AnyObject {
+    var isClosed: Bool { get }
+    var closingCausesSleep: Bool { get }
+}
+
+/// Notifications trigger a fresh read. A lid event may already be stale when the main actor runs.
+final class LidMonitor: LidStateProviding {
     private var port: IONotificationPortRef?
     private var notification: io_object_t = 0
     private var root: io_service_t = 0
     private var previousState: Bool?
-    private let changed: @MainActor (Bool) -> Void
+    private let changed: @MainActor () -> Void
 
-    init(changed: @escaping @MainActor (Bool) -> Void) {
+    init(changed: @escaping @MainActor () -> Void) {
         self.changed = changed
         root = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOPMrootDomain"))
         guard root != 0, let port = IONotificationPortCreate(kIOMainPortDefault) else { return }
@@ -30,7 +35,7 @@ final class LidMonitor {
                                                            kCFAllocatorDefault, 0)?.takeRetainedValue() as? Bool,
               closed != previousState else { return }
         previousState = closed
-        Task { @MainActor [changed] in changed(closed) }
+        Task { @MainActor [changed] in changed() }
     }
 
     /// The lid state read directly from the power-management root domain.

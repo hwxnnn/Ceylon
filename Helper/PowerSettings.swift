@@ -22,17 +22,33 @@ final class PowerSettings: SleepSettings {
 
     private func run(_ arguments: [String]) throws -> String {
         let process = Process()
-        let output = Pipe()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/pmset")
         process.arguments = arguments
+        return try runBounded(process)
+    }
+
+    /// The lease watchdog and disconnect handlers also run on this serial queue.
+    /// Never wait indefinitely here, even if a child stops draining or closing its pipe.
+    func runBounded(_ process: Process, timeout: TimeInterval = 2) throws -> String {
+        let output = Pipe()
+        let reader = output.fileHandleForReading
+        guard fcntl(reader.fileDescriptor, F_SETFL, O_NONBLOCK) != -1 else {
+            throw failure("Couldn’t prepare to read the sleep setting.")
+        }
         process.standardOutput = output
         process.standardError = FileHandle.nullDevice
+        let finished = DispatchSemaphore(value: 0)
+        process.terminationHandler = { _ in finished.signal() }
         try process.run()
-        let data = output.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
+        guard finished.wait(timeout: .now() + timeout) == .success else {
+            if process.isRunning { kill(process.processIdentifier, SIGKILL) }
+            throw failure("macOS timed out applying the sleep setting. Ceylon will retry.")
+        }
         guard process.terminationStatus == 0 else {
             throw failure("macOS rejected the sleep setting (\(process.terminationStatus)).")
         }
+        // pmset -g produces a short settings listing. Only read after exit, with a size bound.
+        let data = try reader.read(upToCount: 65_536) ?? Data()
         return String(decoding: data, as: UTF8.self)
     }
 

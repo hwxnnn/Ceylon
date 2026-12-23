@@ -12,6 +12,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Unit tests
         run: swift test
+      - name: Simulated keep-awake transitions
+        run: Tools/verify-reliability.sh --simulated
       - name: Agent adapter checks
         run: node --experimental-vm-modules Tools/VerifyAgentIntegrations.mjs
       - name: Build app and helper

@@ -7,7 +7,9 @@ struct SmartSettingsView: View {
     @State private var selectedCommand: UUID?
     @State private var command = ""
     @State private var commandError: String?
-    @State private var confirmingAdapters = false
+    @State private var confirmingPlugin = false
+    @State private var isAddingAgent = false
+    @State private var editedAgent: CustomAgentRule?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -46,24 +48,7 @@ struct SmartSettingsView: View {
             }
 
             GroupBox("Agents") {
-                VStack(alignment: .leading, spacing: 8) {
-                    Toggle("Keep awake when an agent is running", isOn: $model.automation.agentsEnabled)
-
-                    HStack {
-                        Text("Codex, Claude Code, Cursor, OpenCode, Pi")
-                        Spacer()
-                        Text("Desktop and CLI")
-                            .foregroundStyle(.secondary)
-                    }
-                    .disabled(!model.automation.agentsEnabled)
-
-                    if !model.adapterTools.isEmpty || !model.installedAdapters.isEmpty {
-                        adapterRow
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(8)
-                .help("When enabled, all supported agents are monitored. Only active work keeps the Mac awake; idle chats don’t count.")
+                if model.isPluginInstalled { agents } else { pluginNeeded }
             }
 
             GroupBox("Commands") {
@@ -126,7 +111,7 @@ struct SmartSettingsView: View {
                 }
                 .labelsHidden()
                 .frame(width: 190, alignment: .leading)
-                .help("In Auto, the delay starts after the last rule stops matching.")
+                .help("In Auto Awake, the delay starts after the last rule stops matching.")
             }
 
             if let error = model.automaticMonitoringError {
@@ -137,47 +122,93 @@ struct SmartSettingsView: View {
             }
         }
         .toggleStyle(.checkbox)
-        .onAppear { model.refreshAgentAdapters() }
-        .confirmationDialog("Install activity adapters?", isPresented: $confirmingAdapters) {
-            Button("Install") { model.installAgentAdapters() }
+        .onAppear { model.checkPlugin() }
+        .task { await model.refreshRunningAgents() }
+        .sheet(isPresented: $isAddingAgent) {
+            CustomAgentEditor(agent: nil, onSave: model.saveCustomAgent)
+        }
+        .sheet(item: $editedAgent) { agent in
+            CustomAgentEditor(agent: agent, onSave: model.saveCustomAgent) { model.removeCustomAgent(agent.id) }
+        }
+        .confirmationDialog("Install Agent Plugin", isPresented: $confirmingPlugin) {
+            Button("Install") { model.installPlugin() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text(adapterChanges)
+            Text("It will automatically install itself in supported agents on your Mac.\n\nYou may uninstall the plugin in the Advanced settings pane.")
         }
     }
 
-    private var adapterRow: some View {
-        HStack {
-            Text(model.agentAdaptersApproved ? "Adapters installed for \(names(model.installedAdapters))"
-                                             : "\(names(model.adapterTools)) \(model.adapterTools.count == 1 ? "needs" : "need") an adapter")
+    private var shownAgents: [AgentProduct] { AgentProduct.allCases.filter(model.installedAgents.contains) }
+
+    private var agentGrid: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), alignment: .leading), count: 3), alignment: .leading, spacing: 8) {
+            ForEach(shownAgents) { product in
+                Toggle(product.title, isOn: Binding(
+                    get: { !model.automation.disabledAgents.contains(product) },
+                    set: { enabled in
+                        if enabled { model.automation.disabledAgents.remove(product) }
+                        else { model.automation.disabledAgents.insert(product) }
+                    }
+                ))
+            }
+            ForEach($model.automation.customAgents) { $agent in
+                HStack(spacing: 4) {
+                    Toggle(isOn: $agent.isEnabled) {
+                        Text(verbatim: agent.name)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                    }
+                    Button { editedAgent = agent } label: {
+                        if model.customAgentFailures[agent.id] != nil {
+                            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.yellow)
+                        } else {
+                            Image(systemName: "pencil").foregroundStyle(.secondary)
+                        }
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel("Edit \(agent.name)")
+                    .accessibilityHint(model.customAgentFailures[agent.id] ?? "")
+                    .help(model.customAgentFailures[agent.id] ?? String(localized: "Edit \(agent.name)"))
+                }
+            }
+        }
+    }
+
+    private var agents: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Toggle("Keep awake when an agent is running", isOn: $model.automation.agentsEnabled)
+
+            if !shownAgents.isEmpty || !model.automation.customAgents.isEmpty {
+                agentGrid
+                    .disabled(!model.automation.agentsEnabled)
+            }
+
+            Button("Add Custom Agent…") { isAddingAgent = true }
+                .disabled(!model.automation.agentsEnabled)
+                .help("Use a short script to tell Ceylon when another agent is working.")
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(8)
+        .help("Only active work keeps the Mac awake; idle chats don’t count. Built-in agents include their desktop and command-line versions.")
+    }
+
+    /// Takes the place of the agents until the plugin is installed. Their saved choices come back afterwards.
+    private var pluginNeeded: some View {
+        VStack(spacing: 10) {
+            Image(systemName: "sparkles")
+                .font(.system(size: 26))
                 .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .truncationMode(.tail)
-            Spacer()
-            if model.agentAdaptersApproved {
-                Button("Remove Adapters") { model.removeAgentAdapters() }
-                    .help("Removes Ceylon’s hook entries and adapter files. Other hooks and extensions are kept.")
-            } else {
-                Button("Install Adapters…") { confirmingAdapters = true }
-                    .help("Cursor, OpenCode, and Pi report agent activity through a small local adapter. Codex and Claude Code don’t need one.")
-            }
+                .accessibilityHidden(true)
+            Text("The agent plugin is required to reliably detect running agents.")
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            Button("Install Plugin…") { confirmingPlugin = true }
+                .buttonStyle(.borderedProminent)
+                .padding(.top, 2)
         }
-    }
-
-    private var adapterChanges: String {
-        let changes = model.adapterTools.map { tool -> String in
-            switch tool {
-            case .cursor: "Cursor: adds hook entries to ~/.cursor/hooks.json and keeps a backup of the original."
-            case .opencode: "OpenCode: adds plugins/ceylon-activity.js to its configuration folder."
-            case .pi: "Pi: adds extensions/ceylon-activity.js to its agent folder."
-            }
-        }
-        return (changes + ["Adapters record only whether an agent is working, never prompts or tool contents. You can remove them here at any time."])
-            .joined(separator: "\n\n")
-    }
-
-    private func names(_ tools: [AgentIntegrationInstaller.Tool]) -> String {
-        ListFormatter.localizedString(byJoining: tools.map(\.rawValue))
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 24)
+        .padding(.vertical, 20)
     }
 
     private func removeApplication() {
@@ -199,7 +230,7 @@ struct SmartSettingsView: View {
         panel.canChooseDirectories = false
         panel.treatsFilePackagesAsDirectories = false
         panel.directoryURL = URL(fileURLWithPath: "/Applications")
-        panel.prompt = "Add"
+        panel.prompt = String(localized: "Add")
         panel.begin { response in
             guard response == .OK else { return }
             model.addApplications(panel.urls)
@@ -211,7 +242,7 @@ struct SmartSettingsView: View {
             command = ""
             commandError = nil
         } else {
-            commandError = "Enter a command name or full path, without arguments."
+            commandError = String(localized: "Enter a command name or full path, without arguments.")
         }
     }
 }

@@ -2,16 +2,16 @@
 
 Mode: Operate. Native macOS, SwiftUI Settings scene.
 
-User authority: keep native macOS feel; no useless descriptions, subtext, or glyphs. Settings tabs must use the icon-over-label preferences toolbar in the supplied Apple SwiftUI Settings reference. General and Agent remain the two destinations; their toolbar icons identify destinations. No invented visual identity or additional iconography.
+User authority: keep the native macOS feel, with no useless descriptions, subtext, or glyphs. Settings tabs must use the icon-over-label toolbar from the supplied Apple reference. General and Agent stay as the two tabs, and their icons only identify them. Don't invent a visual identity or add other icons.
 
 THESIS: A small preferences window with direct controls, not paragraphs.
-OWN-WORLD: Standard macOS preferences: system font, semantic colors, native preferences toolbar, checkboxes, pop-up menus, bordered lists and text buttons. Automatic light/dark appearance.
-STORY: General controls startup and session behavior. Agent configures automatic matching, app/command rules, and release delay. All existing capabilities remain.
-FIRST VIEWPORT: General fits without scrolling in a 540-point-wide window. Agent shows the agent choices, app/command editors, and delay together; long lists scroll within their own bounds. Conditional errors and helper approval remain reachable through pane scrolling.
-FORM: User-pinned Apple Settings topology, implemented as SwiftUI panes with a native AppKit preferences toolbar. No concept roll or image-generated comp: the supplied native reference settles this direction. Native tab switching and native control feedback are the only motion; respect system settings.
+OWN-WORLD: Standard macOS preferences: system font and colors, native toolbar, checkboxes, pop-up menus, bordered lists, and text buttons. Light and dark follow the system.
+STORY: General covers startup and sessions. Agent covers automatic matching, app and command rules, and the release delay. Nothing existing is removed.
+FIRST VIEWPORT: General fits in a 540-point-wide window without scrolling. Agent shows agent choices, app and command editors, and the delay together. Long lists scroll on their own; errors and helper approval can be reached by scrolling the pane.
+FORM: Apple's Settings layout, as the user specified, built with SwiftUI panes and an AppKit toolbar. The reference settles the direction, so no concepts or generated mockups are needed. The only motion is native tab switching and control feedback, following system settings.
 
-The keep-awake menu retains manual control and duration, adds a direct automatic-mode checkbox, and keeps display off, Settings, errors, and Quit. The supplied cup artwork and active/idle variants are unchanged by this redesign.
+The menu keeps manual control, duration, display off, Settings, errors, and Quit, and adds an automatic-mode checkbox. The cup artwork and its active and idle versions don't change.
 
-Essential explanations belong to help tooltips. Show approval actions and errors only when applicable. Use a real list selection for Remove. Preserve keyboard navigation, command validation, app selection, four independent agent rules, and all persisted preferences.
+Put essential explanations in tooltips. Show approvals and errors only when they apply. Remove acts on a real list selection. Preserve keyboard navigation, command validation, app selection, the four independent agent rules, and all saved preferences.
 
-Verification: light/dark snapshots of both panes, empty/populated rules, real native toolbar, release build and existing core tests. Synthetic fixture data lives only in the standalone renderer, with isolated defaults and automation monitoring disabled.
+Verification: light and dark snapshots of both panes, empty and populated rules, the real toolbar, a release build, and the existing core tests. Sample data stays in the standalone renderer, with isolated defaults and monitoring off.

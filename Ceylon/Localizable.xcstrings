@@ -1,0 +1,1833 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "#!/bin/sh\n# Exit 0 while the agent is working, or 1 while it is idle.\n# Ceylon runs this every 10 seconds during Auto Awake.\n\n# Example: open, with a session file changed in the last minute.\npgrep -xq my-agent || exit 1\nfind ~/.my-agent/sessions -type f -mtime -60s | grep -q .\n" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "#!/bin/sh\n# 에이전트가 작업 중이면 0, 대기 중이면 1로 종료합니다.\n# ‘자동’이 켜져 있는 동안 Ceylon이 10초마다 실행합니다.\n\n# 예: 에이전트가 열려 있고 최근 1분 안에 세션 파일이 변경된 경우\npgrep -xq my-agent || exit 1\nfind ~/.my-agent/sessions -type f -mtime -60s | grep -q .\n"
+          }
+        }
+      }
+    },
+    "%@ remaining" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 남음"
+          }
+        }
+      }
+    },
+    "%lldh" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld시간"
+          }
+        }
+      }
+    },
+    "%lldm" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld분"
+          }
+        }
+      }
+    },
+    "Add" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "추가"
+          }
+        }
+      }
+    },
+    "Add App…" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "앱 추가…"
+          }
+        }
+      }
+    },
+    "Add Custom Agent…" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사용자 설정 에이전트 추가…"
+          }
+        }
+      }
+    },
+    "Advanced" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "고급"
+          }
+        }
+      }
+    },
+    "After 1 minute" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1분 후"
+          }
+        }
+      }
+    },
+    "After 30 seconds" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "30초 후"
+          }
+        }
+      }
+    },
+    "After 5 minutes" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "5분 후"
+          }
+        }
+      }
+    },
+    "Agent name" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "에이전트 이름"
+          }
+        }
+      }
+    },
+    "Agents" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "에이전트"
+          }
+        }
+      }
+    },
+    "Allow Ceylon in System Settings → General → Login Items & Extensions, then try again." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시스템 설정 → 일반 → 로그인 항목 및 확장 프로그램에서 Ceylon을 허용한 다음 다시 시도하세요."
+          }
+        }
+      }
+    },
+    "Allow Ceylon in System Settings…" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시스템 설정에서 Ceylon 허용…"
+          }
+        }
+      }
+    },
+    "Allow sleep after activity ends" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "활동이 끝난 뒤 깨우기 종료"
+          }
+        }
+      }
+    },
+    "Allow sleep:" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "깨우기 종료:"
+          }
+        }
+      }
+    },
+    "An existing file at %@ wasn’t created by Ceylon and was left unchanged." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@에 있는 기존 파일은 Ceylon이 만든 파일이 아니므로 변경하지 않았습니다."
+          }
+        }
+      }
+    },
+    "Another Ceylon session is using closed-lid mode." : {
+      "comment" : "Sent by the helper",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다른 Ceylon 세션이 ‘화면을 닫아도 계속 깨워두기’를 사용 중입니다."
+          }
+        }
+      }
+    },
+    "Another button already has that time." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다른 버튼에서 이미 사용 중인 시간입니다."
+          }
+        }
+      }
+    },
+    "Antigravity’s hooks file has an unsupported format. Existing hooks were left unchanged." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antigravity의 훅 파일이 지원되지 않는 형식입니다. 기존 훅은 변경하지 않았습니다."
+          }
+        }
+      }
+    },
+    "Apps" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "앱"
+          }
+        }
+      }
+    },
+    "Apps that keep the Mac awake while open" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "열려 있는 동안 Mac을 깨우는 앱"
+          }
+        }
+      }
+    },
+    "Auto" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "자동"
+          }
+        }
+      }
+    },
+    "Auto Awake" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "자동"
+          }
+        }
+      }
+    },
+    "Auto Awake keeps the Mac awake while a rule in Auto Awake settings matches." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "‘자동’은 설정한 규칙에 맞는 항목이 있는 동안 Mac을 깨워 둡니다."
+          }
+        }
+      }
+    },
+    "Awake" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "깨우는 중"
+          }
+        }
+      }
+    },
+    "Awake until %@" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@까지 깨우는 중"
+          }
+        }
+      }
+    },
+    "Battery:" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "배터리:"
+          }
+        }
+      }
+    },
+    "Cancel" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "취소"
+          }
+        }
+      }
+    },
+    "Ceylon" : {
+      "shouldTranslate" : false
+    },
+    "Ceylon couldn’t connect. Try again." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ceylon을 연결할 수 없습니다. 다시 시도하세요."
+          }
+        }
+      }
+    },
+    "Ceylon couldn’t move itself" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ceylon을 이동할 수 없음"
+          }
+        }
+      }
+    },
+    "Ceylon couldn’t restore the sleep setting before updating." : {
+      "comment" : "Sent by the helper",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "업데이트하기 전에 Ceylon이 전원 설정을 복원할 수 없습니다."
+          }
+        }
+      }
+    },
+    "Ceylon didn’t respond. Check that it’s allowed in Login Items & Extensions." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ceylon이 응답하지 않습니다. ‘로그인 항목 및 확장 프로그램’에서 허용되어 있는지 확인하세요."
+          }
+        }
+      }
+    },
+    "Ceylon, keeping awake" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ceylon, 깨우는 중"
+          }
+        }
+      }
+    },
+    "Ceylon’s components were removed" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ceylon 구성요소가 제거됨"
+          }
+        }
+      }
+    },
+    "Checking…" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "확인 중…"
+          }
+        }
+      }
+    },
+    "Choose a macOS application with a valid app identifier." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "올바른 앱 식별자가 있는 macOS 앱을 선택하세요."
+          }
+        }
+      }
+    },
+    "Command name or full executable path" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "명령어 이름 또는 실행 파일의 전체 경로"
+          }
+        }
+      }
+    },
+    "Commands" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "명령어"
+          }
+        }
+      }
+    },
+    "Commands that keep the Mac awake while running" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "실행 중인 동안 Mac을 깨우는 명령어"
+          }
+        }
+      }
+    },
+    "Connect a power adapter or change the battery limit in Advanced settings." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "전원 어댑터를 연결하거나 고급 설정에서 배터리 기준을 변경하세요."
+          }
+        }
+      }
+    },
+    "Connect a power adapter or turn off power-adapter-only operation in Advanced settings." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "전원 어댑터를 연결하거나 고급 설정에서 ‘전원 어댑터 연결 시에만 깨우기’를 끄세요."
+          }
+        }
+      }
+    },
+    "Connect power to keep awake" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "전원을 연결하여 계속 깨우기"
+          }
+        }
+      }
+    },
+    "Couldn’t prepare to read the sleep setting." : {
+      "comment" : "Sent by the helper",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "전원 설정을 읽을 준비를 할 수 없습니다."
+          }
+        }
+      }
+    },
+    "Cursor’s hooks file has an unsupported format. Existing hooks were left unchanged." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cursor의 훅 파일이 지원되지 않는 형식입니다. 기존 훅은 변경하지 않았습니다."
+          }
+        }
+      }
+    },
+    "Delete" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "삭제"
+          }
+        }
+      }
+    },
+    "Delete this agent and its script?" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 에이전트와 스크립트를 삭제하겠습니까?"
+          }
+        }
+      }
+    },
+    "Delete…" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "삭제…"
+          }
+        }
+      }
+    },
+    "Dismiss" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "닫기"
+          }
+        }
+      }
+    },
+    "Edit %@" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 편집"
+          }
+        }
+      }
+    },
+    "End manual sessions when Mac sleeps" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac이 잠자면 수동 세션 종료"
+          }
+        }
+      }
+    },
+    "End session" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "세션 종료"
+          }
+        }
+      }
+    },
+    "End this session." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 세션을 종료합니다."
+          }
+        }
+      }
+    },
+    "Ends keep-awake sessions and removes the agent plugin and Ceylon’s entries in Login Items & Extensions, so Ceylon can be moved to the Trash." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "깨우기 세션을 종료하고 에이전트 플러그인과 ‘로그인 항목 및 확장 프로그램’의 Ceylon 항목을 제거하여 Ceylon을 휴지통으로 옮길 수 있게 합니다."
+          }
+        }
+      }
+    },
+    "Ends the manual session when the Mac goes to sleep, so it won’t resume after waking. Auto Awake rules remain enabled. Closing the lid won’t end a session if closed-lid mode prevents sleep." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac이 잠자면 수동 세션을 종료하여 깨어난 후에 재개되지 않게 합니다. ‘자동’ 규칙은 계속 켜져 있습니다. ‘화면을 닫아도 계속 깨워두기’가 켜져 있으면 화면을 닫아도 세션이 종료되지 않습니다."
+          }
+        }
+      }
+    },
+    "Enter a command name or full path, without arguments." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "인수 없이 명령어 이름이나 전체 경로를 입력하세요."
+          }
+        }
+      }
+    },
+    "Enter a time from 1 minute to 24 hours, such as 45 or 1h 30m." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "‘45’나 ‘1시간 30분’처럼 1분에서 24시간 사이의 시간을 입력하세요."
+          }
+        }
+      }
+    },
+    "Enter an exact command name or executable path, without arguments." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "인수 없이 정확한 명령어 이름이나 실행 파일 경로를 입력하세요."
+          }
+        }
+      }
+    },
+    "Exit 0 means working, 1 means idle." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "종료 코드 0은 작업 중, 1은 대기 중입니다."
+          }
+        }
+      }
+    },
+    "General" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "일반"
+          }
+        }
+      }
+    },
+    "Go to sleep" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "깨우기 종료"
+          }
+        }
+      }
+    },
+    "Heat Protection" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "과열 보호"
+          }
+        }
+      }
+    },
+    "Idle. Your Mac could sleep." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "대기 중입니다. Mac이 잠잘 수 있습니다."
+          }
+        }
+      }
+    },
+    "If you choose Later, the language changes the next time Ceylon opens." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "‘나중에’를 선택하면 다음에 Ceylon을 열 때 언어가 변경됩니다."
+          }
+        }
+      }
+    },
+    "Immediately" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "즉시"
+          }
+        }
+      }
+    },
+    "In Auto Awake, the delay starts after the last rule stops matching." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "‘자동’에서는 규칙에 맞는 항목이 모두 없어진 후부터 시간을 계산합니다."
+          }
+        }
+      }
+    },
+    "Install" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "설치"
+          }
+        }
+      }
+    },
+    "Install Agent Plugin" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "에이전트 플러그인 설치"
+          }
+        }
+      }
+    },
+    "Install Plugin…" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "플러그인 설치…"
+          }
+        }
+      }
+    },
+    "It will automatically install itself in supported agents on your Mac.\n\nYou may uninstall the plugin in the Advanced settings pane." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac에 설치되어 있는 에이전트에 자동으로 설치됩니다.\n\n‘고급’ 설정 메뉴에서 플러그인을 삭제할 수 있습니다."
+          }
+        }
+      }
+    },
+    "Keep Open" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "계속 열어두기"
+          }
+        }
+      }
+    },
+    "Keep awake when a command is running" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "명령어가 실행 중일 때 깨우기"
+          }
+        }
+      }
+    },
+    "Keep awake when an agent is running" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "에이전트가 작업 중일 때 깨우기"
+          }
+        }
+      }
+    },
+    "Keep awake when an app is open" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "앱이 열려 있을 때 깨우기"
+          }
+        }
+      }
+    },
+    "Keep awake with lid closed" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "화면을 닫아도 계속 깨워두기"
+          }
+        }
+      }
+    },
+    "Keep awake with lid closed and the agent plugin work only when Ceylon is in the Applications folder." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "‘화면을 닫아도 계속 깨워두기’와 에이전트 플러그인은 Ceylon이 응용 프로그램 폴더에 있을 때만 작동합니다."
+          }
+        }
+      }
+    },
+    "Keep display on" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "디스플레이 켜진 상태로 유지"
+          }
+        }
+      }
+    },
+    "Keep lid open" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "화면을 닫지 마세요"
+          }
+        }
+      }
+    },
+    "Keep unlocked:" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "잠금 방지:"
+          }
+        }
+      }
+    },
+    "Keep-awake ended with the lid closed, but macOS didn’t go to sleep." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "화면이 닫힌 상태로 깨우기가 끝났지만 macOS가 잠들지 않았습니다."
+          }
+        }
+      }
+    },
+    "Keep-awake paused while your Mac cools." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac이 식을 때까지 깨우기가 일시 정지됩니다."
+          }
+        }
+      }
+    },
+    "Keep-awake sessions end, and the agent plugin and Ceylon’s entries in Login Items & Extensions are removed." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "깨우기 세션이 종료되고 에이전트 플러그인과 ‘로그인 항목 및 확장 프로그램’의 Ceylon 항목이 제거됩니다."
+          }
+        }
+      }
+    },
+    "Keeping awake" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "깨우는 중"
+          }
+        }
+      }
+    },
+    "Keeps the Mac awake with the lid shut. Without an external display, the built-in screen dims to zero. With one connected, Keep display on controls display sleep. Turns on Heat Protection. Ceylon must be in Applications and allowed in System Settings." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "화면을 닫아도 Mac을 계속 깨워 둡니다. 외장 디스플레이가 없으면 내장 화면 밝기를 0으로 낮춥니다. 외장 디스플레이가 연결되어 있으면 ‘디스플레이 켜진 상태로 유지’ 설정을 따릅니다. 과열 보호도 함께 켜집니다. Ceylon이 응용 프로그램 폴더에 있어야 하며 시스템 설정에서 허용해야 합니다."
+          }
+        }
+      }
+    },
+    "Language" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "언어"
+          }
+        }
+      }
+    },
+    "Language:" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "언어:"
+          }
+        }
+      }
+    },
+    "Later" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "나중에"
+          }
+        }
+      }
+    },
+    "Loading" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "로딩 중"
+          }
+        }
+      }
+    },
+    "Lock Screen Settings…" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "잠금 화면 설정…"
+          }
+        }
+      }
+    },
+    "Low battery" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "배터리 부족"
+          }
+        }
+      }
+    },
+    "Low battery limit" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "배터리 부족 기준"
+          }
+        }
+      }
+    },
+    "Menu bar:" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "메뉴 막대:"
+          }
+        }
+      }
+    },
+    "More actions" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "추가 동작"
+          }
+        }
+      }
+    },
+    "Move Ceylon to Applications?" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ceylon을 응용 프로그램 폴더로 이동하겠습니까?"
+          }
+        }
+      }
+    },
+    "Move to Applications" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "응용 프로그램 폴더로 이동"
+          }
+        }
+      }
+    },
+    "Name" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이름"
+          }
+        }
+      }
+    },
+    "Name or full path" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이름 또는 전체 경로"
+          }
+        }
+      }
+    },
+    "No apps selected" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "선택한 앱 없음"
+          }
+        }
+      }
+    },
+    "No commands added" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "추가한 명령어 없음"
+          }
+        }
+      }
+    },
+    "No conditions enabled" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "켜진 조건 없음"
+          }
+        }
+      }
+    },
+    "Not Now" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지금 안 함"
+          }
+        }
+      }
+    },
+    "Off" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "꺼짐"
+          }
+        }
+      }
+    },
+    "Only active work keeps the Mac awake; idle chats don’t count. Built-in agents include their desktop and command-line versions." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "실제로 작업 중일 때만 Mac을 깨우며, 대기 중인 대화는 포함하지 않습니다. 기본 제공 에이전트는 데스크탑 및 명령어 라인 버전을 모두 포함합니다."
+          }
+        }
+      }
+    },
+    "Only keep awake on power adapter" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "전원 어댑터 연결 시에만 깨우기"
+          }
+        }
+      }
+    },
+    "Open Ceylon at login" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "로그인 시 Ceylon 열기"
+          }
+        }
+      }
+    },
+    "Pause at low battery" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "배터리 부족 시 일시 정지"
+          }
+        }
+      }
+    },
+    "Pause at:" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "일시 정지 기준:"
+          }
+        }
+      }
+    },
+    "Paused" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "일시 정지됨"
+          }
+        }
+      }
+    },
+    "Paused by Heat Protection" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "과열 보호로 일시 정지됨"
+          }
+        }
+      }
+    },
+    "Paused for low battery" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "배터리 부족으로 일시 정지됨"
+          }
+        }
+      }
+    },
+    "Pauses all keep-awake activity when macOS reports serious or critical thermal pressure. Active sessions resume when your Mac cools; session timers continue while paused." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS가 심각한 발열 상태를 알리면 모든 깨우기를 일시 정지합니다. Mac이 식으면 활성 세션이 재개되며, 일시 정지 중에도 세션 타이머는 계속 진행됩니다."
+          }
+        }
+      }
+    },
+    "Pauses manual sessions and Auto Awake at or below the selected battery level while unplugged. Sessions resume on power or above the limit; session timers continue while paused." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "전원이 연결되지 않은 상태에서 배터리가 선택한 수준 이하이면 수동 세션과 ‘자동’을 일시 정지합니다. 전원을 연결하거나 배터리가 기준보다 높아지면 재개되며, 일시 정지 중에도 세션 타이머는 계속 진행됩니다."
+          }
+        }
+      }
+    },
+    "Pauses manual sessions and Auto Awake on battery or UPS power. Sessions resume when a power adapter is connected; session timers continue while paused." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "배터리나 UPS 전원을 사용하면 수동 세션과 ‘자동’을 일시 정지합니다. 전원 어댑터를 연결하면 재개되며, 일시 정지 중에도 세션 타이머는 계속 진행됩니다."
+          }
+        }
+      }
+    },
+    "Power required" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "전원 연결 필요"
+          }
+        }
+      }
+    },
+    "Process monitoring unavailable" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "프로세스를 확인할 수 없음"
+          }
+        }
+      }
+    },
+    "Quit Ceylon" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ceylon 종료"
+          }
+        }
+      }
+    },
+    "Quit Ceylon and move it to the Trash to finish uninstalling." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "제거를 완료하려면 Ceylon을 종료하고 휴지통으로 옮기세요."
+          }
+        }
+      }
+    },
+    "Quit Ceylon, then drag it into the Applications folder in Finder." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ceylon을 종료한 다음 Finder에서 응용 프로그램 폴더로 드래그하세요."
+          }
+        }
+      }
+    },
+    "Remove" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "제거"
+          }
+        }
+      }
+    },
+    "Remove Ceylon’s Components…" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ceylon 구성요소 제거…"
+          }
+        }
+      }
+    },
+    "Remove Ceylon’s components?" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ceylon 구성요소를 제거하겠습니까?"
+          }
+        }
+      }
+    },
+    "Reopen Ceylon to change the language?" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ceylon을 다시 열어 언어를 변경하겠습니까?"
+          }
+        }
+      }
+    },
+    "Reopen Now" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지금 다시 열기"
+          }
+        }
+      }
+    },
+    "Reopening ends the current session. If you choose Later, the language changes the next time Ceylon opens." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다시 열면 현재 세션이 종료됩니다. ‘나중에’를 선택하면 다음에 Ceylon을 열 때 언어가 변경됩니다."
+          }
+        }
+      }
+    },
+    "Review issue…" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "문제 확인…"
+          }
+        }
+      }
+    },
+    "Running…" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "실행 중…"
+          }
+        }
+      }
+    },
+    "Runs the script once, without saving it." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "스크립트를 저장하지 않고 한 번 실행합니다."
+          }
+        }
+      }
+    },
+    "Safety:" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "안전:"
+          }
+        }
+      }
+    },
+    "Save" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "저장"
+          }
+        }
+      }
+    },
+    "Script" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "스크립트"
+          }
+        }
+      }
+    },
+    "Session duration" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "세션 시간"
+          }
+        }
+      }
+    },
+    "Sessions:" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "세션:"
+          }
+        }
+      }
+    },
+    "Set to Auto" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "자동으로 전환"
+          }
+        }
+      }
+    },
+    "Set to Auto switches a finished timed session to Auto Awake, which keeps the Mac awake while a rule matches. Go to sleep ends the session so the Mac sleeps normally." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "‘자동으로 전환’은 타이머가 끝난 세션을 ‘자동’으로 바꾸어 규칙에 맞는 항목이 있는 동안 Mac을 깨워 둡니다. ‘깨우기 종료’는 세션을 종료하여 Mac이 평소대로 잠자게 합니다."
+          }
+        }
+      }
+    },
+    "Set “Require password after screen saver begins or display is turned off” to Never. This is a system-wide setting; Ceylon cannot unlock a locked Mac." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "‘화면 보호기 시작 후 또는 디스플레이가 꺼진 후 암호 요구’를 ‘안 함’으로 설정하세요. 이 설정은 시스템 전체에 적용되며, Ceylon은 잠긴 Mac을 잠금 해제할 수 없습니다."
+          }
+        }
+      }
+    },
+    "Settings…" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "설정…"
+          }
+        }
+      }
+    },
+    "Show Remaining Time in Menu Bar" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "메뉴 막대에 남은 시간 표시"
+          }
+        }
+      }
+    },
+    "Show remaining time" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "남은 시간 표시"
+          }
+        }
+      }
+    },
+    "Shows the remaining time next to the cup during a timed manual session. Hidden for indefinite, Auto Awake, and paused sessions." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시간이 정해진 수동 세션 중에 컵 아이콘 옆에 남은 시간을 표시합니다. 시간제한 없는 세션, ‘자동’ 및 일시 정지된 세션에서는 표시되지 않습니다."
+          }
+        }
+      }
+    },
+    "Sleep allowed" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "깨우지 않는 중"
+          }
+        }
+      }
+    },
+    "Start Auto Awake and watch for matches to its rules." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "‘자동’을 시작하고 규칙에 맞는 항목을 확인합니다."
+          }
+        }
+      }
+    },
+    "Start session" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "세션 시작"
+          }
+        }
+      }
+    },
+    "Start with the saved duration (%@)." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "저장된 시간(%@)으로 시작합니다."
+          }
+        }
+      }
+    },
+    "Startup:" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시작:"
+          }
+        }
+      }
+    },
+    "System Default" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시스템 기본값"
+          }
+        }
+      }
+    },
+    "Test" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "테스트"
+          }
+        }
+      }
+    },
+    "The agent plugin is required to reliably detect running agents." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "실행 중인 에이전트를 감지하려면 에이전트 플러그인이 필요합니다."
+          }
+        }
+      }
+    },
+    "The process scan is taking too long. Ceylon will retry automatically." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "프로세스 확인에 시간이 너무 오래 걸립니다. Ceylon이 자동으로 다시 시도합니다."
+          }
+        }
+      }
+    },
+    "The script couldn’t be saved: %@" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "스크립트를 저장할 수 없습니다: %@"
+          }
+        }
+      }
+    },
+    "The script couldn’t start: %@" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "스크립트를 시작할 수 없습니다: %@"
+          }
+        }
+      }
+    },
+    "The script couldn’t start: %@. Check the first line." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "스크립트를 시작할 수 없습니다: %@. 첫 번째 줄을 확인하세요."
+          }
+        }
+      }
+    },
+    "The script exited with status %d%@" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "스크립트가 오류로 종료되었습니다. 종료 코드 %d%@"
+          }
+        }
+      }
+    },
+    "The script took longer than %@ seconds." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "스크립트 실행 시간이 %@초를 초과했습니다."
+          }
+        }
+      }
+    },
+    "The script was stopped by signal %d." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "스크립트가 시그널 %d에 의해 중단되었습니다."
+          }
+        }
+      }
+    },
+    "The times in the menu. Enter minutes, or a time such as 1h 30m, up to 24 hours. A running countdown isn’t changed." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "메뉴에 표시되는 시간입니다. 분 단위 숫자나 ‘1시간 30분’처럼 최대 24시간까지 입력하세요. 진행 중인 타이머는 바뀌지 않습니다."
+          }
+        }
+      }
+    },
+    "Time %lld" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "타이머 %lld"
+          }
+        }
+      }
+    },
+    "Timer buttons:" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "타이머 버튼:"
+          }
+        }
+      }
+    },
+    "Too hot." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "온도가 너무 높습니다."
+          }
+        }
+      }
+    },
+    "Turns off agent detection and removes only what the plugin added to your agents." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "에이전트 감지를 끄고 플러그인이 에이전트에 추가한 항목만 삭제합니다."
+          }
+        }
+      }
+    },
+    "Unable to keep awake" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "깨울 수 없음"
+          }
+        }
+      }
+    },
+    "Uninstall Agent Plugin" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "에이전트 플러그인 삭제"
+          }
+        }
+      }
+    },
+    "Uninstall:" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "제거:"
+          }
+        }
+      }
+    },
+    "Until turned off" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "끌 때까지"
+          }
+        }
+      }
+    },
+    "Until you stop" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "끌 때까지"
+          }
+        }
+      }
+    },
+    "Use a short script to tell Ceylon when another agent is working." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "짧은 스크립트를 사용하여 다른 에이전트가 작업 중인지 Ceylon에 알립니다."
+          }
+        }
+      }
+    },
+    "Waiting" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "대기 중"
+          }
+        }
+      }
+    },
+    "Waiting for power adapter" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "전원 어댑터 연결 대기 중"
+          }
+        }
+      }
+    },
+    "When countdown ends" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "타이머가 끝나면"
+          }
+        }
+      }
+    },
+    "When countdown ends:" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "타이머가 끝나면:"
+          }
+        }
+      }
+    },
+    "While awake:" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "깨우는 중:"
+          }
+        }
+      }
+    },
+    "Working. Your Mac would stay awake." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "작업 중입니다. Mac이 잠자지 않습니다."
+          }
+        }
+      }
+    },
+    "Your Mac needs to cool before starting a session." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "세션을 시작하려면 Mac이 식어야 합니다."
+          }
+        }
+      }
+    },
+    "macOS couldn’t adjust the built-in display brightness for closed-lid mode." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "화면을 닫았을 때 macOS가 내장 디스플레이 밝기를 조절할 수 없습니다."
+          }
+        }
+      }
+    },
+    "macOS couldn’t keep the closed-lid session active. Try again." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "화면이 닫힌 상태에서 macOS가 세션을 유지할 수 없습니다. 다시 시도하세요."
+          }
+        }
+      }
+    },
+    "macOS couldn’t read running processes. Ceylon will retry automatically." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS가 실행 중인 프로세스를 읽을 수 없습니다. Ceylon이 자동으로 다시 시도합니다."
+          }
+        }
+      }
+    },
+    "macOS couldn’t start the keep-awake session. Try again." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS가 깨우기 세션을 시작할 수 없습니다. 다시 시도하세요."
+          }
+        }
+      }
+    },
+    "macOS didn’t apply the sleep setting. Try again." : {
+      "comment" : "Sent by the helper",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS가 전원 설정을 적용하지 않았습니다. 다시 시도하세요."
+          }
+        }
+      }
+    },
+    "macOS didn’t report its sleep setting. Closed-lid mode was not changed." : {
+      "comment" : "Sent by the helper",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS가 전원 설정을 알려주지 않았습니다. ‘화면을 닫아도 계속 깨워두기’는 변경되지 않았습니다."
+          }
+        }
+      }
+    },
+    "macOS rejected the sleep setting (%@)." : {
+      "comment" : "Sent by the helper",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS가 전원 설정을 거부했습니다(%@)."
+          }
+        }
+      }
+    },
+    "macOS timed out applying the sleep setting. Ceylon will retry." : {
+      "comment" : "Sent by the helper",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS가 전원 설정을 적용하는 데 시간이 초과되었습니다. Ceylon이 다시 시도합니다."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

@@ -8,6 +8,17 @@ final class AutomationTests: XCTestCase {
         RunningProcessInfo(id: id, parentID: parent, executablePath: path, arguments: arguments)
     }
 
+    /// A process that has just started may still be replacing itself, as /bin/sh does, and has no readable arguments until then.
+    private func capture(_ child: Process) throws -> RunningProcessInfo {
+        let deadline = Date().addingTimeInterval(2)
+        while true {
+            let found = try ProcessSnapshot.capture().first { $0.id == child.processIdentifier }
+            if let found, !found.arguments.isEmpty || Date() > deadline { return found }
+            if Date() > deadline { return try XCTUnwrap(found) }
+            usleep(5_000)
+        }
+    }
+
     func testAppsMatchByBundleIdentifierAndRespectDisabledRules() {
         var config = AutomationConfiguration()
         let rule = ApplicationRule(name: "Downloads", bundleIdentifier: "test.downloads", path: "/old/Downloads.app")
@@ -64,7 +75,7 @@ final class AutomationTests: XCTestCase {
         ]
         let processes = [process("/opt/bin/codex", id: 21), process("/opt/bin/claude", id: 22), process("/usr/bin/wget", id: 23)]
         let matches = AutomationMatcher.matches(configuration: config, applications: apps, processes: processes, activeAgents: Set(CodingAgent.allCases))
-        XCTAssertEqual(Set(matches.map(\.title)), ["Codex", "Claude Code", "Cursor", "OpenCode", "Pi", "wget"])
+        XCTAssertEqual(Set(matches.map(\.title)), ["Codex", "Claude Code", "Cursor", "OpenCode", "Antigravity", "Pi", "wget"])
     }
 
     func testDesktopAndCLIVariantsShareOneMatchWithoutAVariantLabel() {
@@ -239,6 +250,29 @@ final class AutomationTests: XCTestCase {
         XCTAssertFalse(state.isAwake(at: now))
     }
 
+    func testIncreasingDelayCannotReviveAReleasedHold() {
+        for grace in [AutomationGracePeriod.immediately, .thirtySeconds] {
+            var state = KeepAwakeSession()
+            state.setDuration(.automatic, now: now)
+            state.updateAutomatic(hasMatch: true, enabled: true, grace: grace, now: now)
+            state.updateAutomatic(hasMatch: false, enabled: true, grace: grace, now: now)
+            let released = now.addingTimeInterval(TimeInterval(grace.rawValue))
+            XCTAssertFalse(state.isAwake(at: released))
+            state.updateAutomatic(hasMatch: false, enabled: true, grace: .fiveMinutes, now: released)
+            XCTAssertNil(state.automaticDeadline)
+            XCTAssertFalse(state.isAwake(at: released))
+        }
+    }
+
+    func testIncreasingPendingDelayKeepsTheOriginalEndOfActivity() {
+        var state = KeepAwakeSession()
+        state.setDuration(.automatic, now: now)
+        state.updateAutomatic(hasMatch: true, enabled: true, grace: .thirtySeconds, now: now)
+        state.updateAutomatic(hasMatch: false, enabled: true, grace: .thirtySeconds, now: now)
+        state.updateAutomatic(hasMatch: false, enabled: true, grace: .oneMinute, now: now.addingTimeInterval(10))
+        XCTAssertEqual(state.automaticDeadline, now.addingTimeInterval(60))
+    }
+
     func testKernelArgumentDecoderStopsBeforeEnvironment() {
         var count: Int32 = 3
         var data = Data(bytes: &count, count: MemoryLayout<Int32>.size)
@@ -281,7 +315,7 @@ final class AutomationTests: XCTestCase {
         child.arguments = ["./job.sh"]
         try child.run()
         defer { if child.isRunning { child.terminate(); child.waitUntilExit() } }
-        let captured = try XCTUnwrap(try ProcessSnapshot.capture().first { $0.id == child.processIdentifier })
+        let captured = try capture(child)
         XCTAssertTrue(captured.matches(command: file.path))
         XCTAssertTrue(captured.matches(command: "job.sh"))
         XCTAssertFalse(captured.matches(command: "/unrelated/job.sh"))
@@ -299,11 +333,91 @@ final class AutomationTests: XCTestCase {
             child.arguments = ["30"]
             try child.run()
             defer { if child.isRunning { child.terminate(); child.waitUntilExit() } }
-            let captured = try XCTUnwrap(try ProcessSnapshot.capture().first { $0.id == child.processIdentifier })
+            let captured = try capture(child)
             XCTAssertEqual(captured.codingAgent, agent)
             XCTAssertEqual(captured.arguments.last, "30")
             child.terminate()
             child.waitUntilExit()
         }
+    }
+
+    func testFrameworkPythonScriptsMatch() {
+        let python = "/opt/homebrew/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python"
+        XCTAssertTrue(RunningProcessInfo.needsArguments(executableName: "Python"))
+        let job = process(python, arguments: ["python3", "-u", "/tmp/myjob.py", "wget"])
+        XCTAssertTrue(job.matches(command: "myjob.py"))
+        XCTAssertTrue(job.matches(command: "/tmp/myjob.py"))
+        XCTAssertTrue(job.matches(command: "python3"))
+        XCTAssertFalse(job.matches(command: "wget"))
+        XCTAssertFalse(process(python, arguments: ["python3", "-c", "wget"]).matches(command: "wget"))
+        XCTAssertTrue(process(python, arguments: ["python3", "-u", "-m", "build_job", "wget"]).matches(command: "build_job"))
+        XCTAssertFalse(process(python, arguments: ["python3", "-m", "build_job", "wget"]).matches(command: "wget"))
+    }
+
+    func testShellOptionsBeforeAScriptDoNotHideIt() {
+        for options in [[], ["-e"], ["-eu"], ["-eo", "pipefail"], ["-euo", "pipefail"], ["+x"], ["-O", "extglob"],
+                        ["--norc", "-e"], ["--rcfile", "/tmp/rc"], ["-e", "--"]] {
+            let script = process("/bin/bash", arguments: ["bash"] + options + ["/tmp/backup", "wget"])
+            XCTAssertTrue(script.matches(command: "backup"), "\(options)")
+            XCTAssertFalse(script.matches(command: "wget"), "\(options)")
+            XCTAssertFalse(script.matches(command: "pipefail"), "\(options)")
+        }
+        for options in [["-c"], ["-ec"], ["-lc"], ["-s"], ["-eo", "pipefail", "-c"]] {
+            XCTAssertFalse(process("/bin/bash", arguments: ["bash"] + options + ["wget"]).matches(command: "wget"), "\(options)")
+        }
+        XCTAssertFalse(process("/opt/homebrew/bin/fish", arguments: ["fish", "--command", "wget"]).matches(command: "wget"))
+        XCTAssertTrue(process("/usr/bin/perl", arguments: ["perl", "-w", "/tmp/report"]).matches(command: "report"))
+        XCTAssertFalse(process("/usr/bin/perl", arguments: ["perl", "-e", "report"]).matches(command: "report"))
+    }
+
+    func testLiveScriptWithShebangOptionIsDetected() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let file = directory.appendingPathComponent("ceylon-test-backup")
+        try Data("#!/bin/bash -e\nread line\n".utf8).write(to: file)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: file.path)
+        let child = Process()
+        child.executableURL = file
+        child.standardInput = Pipe()
+        try child.run()
+        defer { if child.isRunning { child.terminate(); child.waitUntilExit() } }
+        let captured = try capture(child)
+        XCTAssertTrue(captured.matches(command: "ceylon-test-backup"))
+        XCTAssertTrue(captured.matches(command: file.path))
+    }
+
+    func testDenoBunAndNodeWatchScriptsMatch() {
+        for (name, options) in [("deno", ["run", "-A"]), ("deno", ["run", "-r", "--allow-net=example.test"]), ("deno", ["--quiet", "run", "--config", "wget"]), ("deno", []),
+                                ("bun", ["run"]), ("bun", ["--watch", "run"]), ("bun", ["--cwd", "wget"]), ("bun", []), ("node", ["--watch"]), ("node", ["--watch-path", "wget"])] {
+            let job = process("/opt/homebrew/bin/\(name)", arguments: [name] + options + ["job.ts", "wget"])
+            XCTAssertTrue(job.matches(command: "job.ts"), "\(name) \(options)")
+            XCTAssertFalse(job.matches(command: "wget") || job.matches(command: "run"), "\(name) \(options)")
+        }
+        XCTAssertFalse(process("/opt/homebrew/bin/bun", arguments: ["bun", "install", "wget"]).matches(command: "install"))
+        XCTAssertFalse(process("/opt/homebrew/bin/deno", arguments: ["deno", "run", "--unknown", "wget"]).matches(command: "wget"))
+        XCTAssertFalse(process("/opt/homebrew/bin/bun", arguments: ["bun", "-e", "wget"]).matches(command: "wget"))
+        XCTAssertFalse(process("/usr/bin/ruby", arguments: ["ruby", "-m", "wget"]).matches(command: "wget"))
+    }
+
+    func testPiIsRecognizedAfterRenamingItsProcess() {
+        let node = "/opt/homebrew/Cellar/node/26.15.1/bin/node"
+        XCTAssertEqual(process(node, arguments: ["pi", "", ""]).codingAgent, .piCLI)
+        XCTAssertEqual(process(node, arguments: ["node", "/opt/homebrew/bin/pi"]).codingAgent, .piCLI)
+        XCTAssertNil(process(node, arguments: ["node", "/tmp/raspberry.js", "pi"]).codingAgent)
+    }
+
+    /// top is setuid root, so it stands in for a command started with sudo.
+    func testCommandsRunningAsRootMatchButSystemServicesDoNot() throws {
+        let top = Process()
+        top.executableURL = URL(fileURLWithPath: "/usr/bin/top")
+        top.arguments = ["-l", "0", "-s", "5"]
+        top.standardOutput = FileHandle.nullDevice
+        try top.run()
+        defer { top.terminate(); top.waitUntilExit() }
+        usleep(200_000)
+        let running = try ProcessSnapshot.capture()
+        XCTAssertTrue(try XCTUnwrap(running.first { $0.id == top.processIdentifier }).matches(command: "top"))
+        XCTAssertFalse(running.contains { $0.executableName == "WindowServer" || $0.executableName == "launchd" })
     }
 }

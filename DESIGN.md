@@ -3,9 +3,9 @@ name: Ceylon
 description: Quiet native macOS controls for keeping a Mac awake.
 layout:
   settings-width: "540pt"
-  general-height: "232pt"
-  smart-height: "652pt"
-  advanced-height: "330pt"
+  general-height: "276pt"
+  auto-awake-height: "676pt"
+  advanced-height: "406pt"
   menu-width: "320pt"
   menu-inset: "16pt"
   menu-gap: "16pt"
@@ -14,38 +14,90 @@ layout:
 
 # Design System: Ceylon
 
-Use the system. Ceylon is a small native utility: controls should feel familiar before they look distinctive. The supplied cup artwork is its identity.
+Ceylon is a small native utility, so its controls should feel familiar first and distinctive second. The cup artwork is its identity.
 
 ## Appearance
 
-SwiftUI and AppKit own typography, semantic colors, backgrounds, control shapes, focus, and selection. The panel and Settings follow the system appearance and accent color. The current macOS SDK supplies the system's material and toolbar treatments. Avoid app-defined glass, shadows, gradients, decorative symbols, and large headings.
+Let SwiftUI and AppKit handle type, colors, backgrounds, control shapes, focus, and selection. Follow the system appearance and accent color, and use the system's own materials and toolbar.
+
+On macOS 26 and later, the menu's round button and duration picker use the system's Liquid Glass. Avoid other glass, and custom shadows, gradients, decorative symbols, and large headings.
 
 ## Settings
 
-Settings uses compact native preferences. Preserve the original icon-over-label toolbar destinations: General, Smart, and Advanced. Pane width is 540 points; content heights are 232, 652, and 330 points respectively.
+Three tabs with icons above labels: **General**, **Auto Awake**, and **Advanced**. Each is 540 points wide; heights are 276, 676, and 406 points. Always call the feature Auto Awake. Only the duration picker shortens it to Auto.
 
-General is a centered two-column Grid with trailing labels, 18-point column gaps, 20-point row gaps, and 28-point pane insets. Startup, While awake, and Keep unlocked group the original checkbox controls and Lock Screen action. Closed-lid behavior and conditional helper approval remain in General.
+Put explanations in tooltips. Show errors, approvals, and pause messages only when they apply. Don't add a display selector, source editor, or temperature readout.
 
-Smart uses the original separate Apps, Agents, and Commands GroupBoxes. Each group has its own checkbox; Apps and Commands have selectable bordered 72-point lists with per-rule checkboxes. Add and selected-rule Remove buttons remain below the lists. Agents shows supported names and coverage; all agents are monitored together. When Cursor, OpenCode, or Pi is installed, Agents adds one row with adapter status and an Install Adapters… button (its confirmation lists each change) or a Remove Adapters button. Running agents are named by product only, such as “Codex”, without a desktop or CLI variant. Commands retains its text field, Return-to-add, and inline validation. Release delay follows the groups. Disabled groups preserve their rules and disable only their editors.
+### General
 
-Advanced uses the same centered two-column Grid as General. Safety contains Heat Protection. Battery contains low-battery protection with a 10%, 20%, or 30% limit and power-adapter-only operation. Sessions can end manual ownership when the Mac sleeps. Menu bar can show a countdown beside the cup during timed manual sessions. Uninstall has a Remove Ceylon’s Components… button with a destructive confirmation and a completion alert offering to quit. New controls are opt-in, except that enabling closed-lid mode also turns on Heat Protection; the initial battery limit is 20%. Cooling and battery pause status appear only when applicable. Explanations remain in help tooltips; errors and approval actions appear only when relevant. Settings uses system typography and appearance, with no custom display selector, source editor, or thermal readout.
+- A centered two-column grid with trailing labels, 18-point column gaps, 20-point row gaps, and 28-point insets.
+- Rows: Startup, While awake, Timer buttons, and Keep unlocked. Timer buttons has four fields for the menu's times, saved on Return or when they lose focus, with inline validation.
+- Closed-lid mode and its helper approval belong here.
 
-The menu bar panel retains its separately requested design and interactions.
+### Auto Awake
+
+- Apps, Agents, and Commands each get a GroupBox with its own checkbox. Turning one off disables its editor but keeps its rules.
+- Apps and Commands use bordered, selectable 72-point lists with a checkbox per rule, and Add and Remove below.
+- Commands also has a text field with Return-to-add and inline validation.
+- Agents shows a three-column grid of checkboxes: the built-in agents installed on this Mac, then every custom one. Uninstalled agents are hidden and keep their saved choice. Each custom agent has a pencil that opens its editor, replaced by a yellow warning with the reason in its tooltip if its script fails.
+- Add Custom Agent… opens a 480-point sheet with a name, a monospaced script editor, Test with its result beside it, and Cancel and Add. Editing shows Save, plus Delete… with a confirmation.
+- Agent detection needs the plugin. Until it's installed, Agents shows only a centered sparkles symbol, one line saying the plugin is required, and a prominent Install Plugin… button with a short confirmation. The agents and their saved choices appear once it's installed. Advanced can uninstall it.
+- Name running agents by product only, such as “Codex”, never desktop or CLI.
+- The release delay comes last.
+
+### Advanced
+
+Uses the same grid as General:
+
+- **Safety:** Heat Protection.
+- **Battery:** low-battery pause at 10%, 20% (default), or 30%, and power-adapter-only mode.
+- **Sessions:** end manual sessions on sleep, and what happens when a countdown ends.
+- **Menu bar:** optional remaining time beside the cup, matching the More menu toggle.
+- **Language:** System Default, English, or 한국어. If the choice needs a relaunch, a confirmation offers Reopen Now or Later.
+- **Uninstall:** Uninstall Agent Plugin, and Remove Ceylon’s Components…, with a destructive confirmation, then an offer to quit.
+
+New options start off. The one exception is that closed-lid mode also turns on Heat Protection.
 
 ## Menu bar panel
 
-Use `MenuBarExtra` with the native window style. The window supplies the panel material and corner treatment. Content is 320 points wide with 16-point side insets. The header shows Ceylon in the system headline style. Settings and Quit live in the More menu.
+Use `MenuBarExtra` with the native window style, which supplies the material and corners.
 
-The session status aligns with the panel’s leading inset, and the standard bordered Start or End button aligns with its trailing inset. The button starts or ends the selected session. A timed session shows tabular digits and its end time. The panel's bottom inset is 14 points, and the More button's glyph aligns with the trailing inset. The 48-point session row reserves its height as details change. The panel fades in over 180 milliseconds when opened and out over 140 milliseconds when closed; reopening during the fade cancels it. Session text dissolves over 200 milliseconds, countdown digits roll, and the Start/End symbol swaps with the system replace effect. The duration picker and details ease in; the picker leaves at once because the panel resizes immediately. Pause and lid-protection warnings appear immediately. Reduce Motion shows the settled state, including when opening and closing.
+### Layout
 
-While a session is on, a native segmented picker offers Auto, 15m, 30m, 1h, 2h, and infinity. Start uses the last choice across relaunches. Auto shows the matching source or waiting status beside End. Errors expose Review issue with the error in help. Preserve Command-K, Command-comma, and Command-Q.
+- 320 points wide, with 16-point side insets and a 14-point bottom inset.
+- Header: “Ceylon” in the system headline style, with Settings, a Show Remaining Time in Menu Bar toggle, and Quit in the More menu. The More glyph lines up with the trailing inset.
+- Session row: status on the left, and a 36-point round button on the right with a play (start) or stop (end) symbol. It brightens on hover and press; its name and shortcut stay available to VoiceOver and the tooltip. It always reserves 48 points so the layout doesn't jump.
+- Timed sessions show tabular digits and the end time.
+- A picker always offers Auto, four times (15m, 30m, 1h, and 2h until the user changes them), and infinity. Times are labeled in whole hours or in minutes. It is a 30-point glass capsule with a pill that slides to the selected time and follows a press-and-drag. While held or moving, the pill lifts into slightly larger glass under the labels, then settles flat. With Reduce Motion on, it stays flat. The selected label scales up from 12 points regular to 13 semibold and turns the system blue as the pill arrives. Before macOS 26 it is a native segmented control. It is greyed out when no session is on, with no pill and every label alike, and stays usable during a pause. Pressing the selected time again restarts its countdown.
+- Errors show Review issue, with details in its tooltip.
+- Keep Command-K, Command-comma, and Command-Q.
 
-Auto monitors Smart rules until End or another duration is selected. It allows sleep after the last match ends and the configured release delay elapses. Heat Protection, low-battery protection, and power-adapter-only operation can pause any hold while preserving a timed session’s deadline. The menu explains the pause and allows the session to end. Heat Protection takes precedence when several pause conditions apply. The optional menu bar countdown is hidden during pauses and for indefinite or automatic sessions.
+### Motion
+
+- The panel fades in over 180 ms and out over 140 ms. Reopening it cancels the fade-out. Its clock and scrolling stop while it's closed.
+- Status and details roll like the countdown digits over 320 ms. When a detail line appears or goes, the status glides to its new height over 600 ms; the detail fades in just after it starts moving, and out before it returns. The round button's symbol morphs between play and stop with the system replace effect.
+- The picker never moves, so starting or ending a session doesn't resize the panel.
+- Pause warnings appear immediately. The lid warning waits one second when a session starts, since the helper normally confirms well within that. If the helper fails or disconnects, it appears immediately.
+- With Reduce Motion on, skip straight to the final state.
+
+### Behavior
+
+- Start uses the last chosen duration, even after a relaunch.
+- Auto Awake shows Awake with what matched below it, or just Waiting while nothing matches. It runs until End or another duration is chosen, and allows sleep once the last match ends and the delay passes.
+- Heat, battery, and adapter protection can pause any session without moving its deadline. The menu explains why and still lets you end the session. Heat takes priority if several apply.
+- The menu bar countdown is hidden during pauses and for unlimited or Auto Awake sessions.
+- When a countdown ends, either allow sleep (Go to sleep) or switch to Auto Awake (Set to Auto).
 
 ## Artwork
 
-Preserve `Ceylon.icon` and `menubar.png`. The menu bar template image is 24 × 16.2 points. The active cup is filled at full opacity with a transparent teabag label; the idle outline is shown at half opacity.
+Keep `Ceylon.icon` and `menubar.png` unchanged. The menu bar image is 24 × 16.2 points. When active, the cup is filled at full opacity with a transparent teabag label. When idle, it's an outline at half opacity.
 
 ## Verification
 
-Native source and window captures define the UI. `Tools/RenderSettings.swift` uses isolated preferences, renders all destinations in light and dark appearances with default, populated, cooling, low-battery, and adapter-required fixtures, and exercises the real toolbar's navigation and pane sizing. `Tools/RenderMenu.swift` covers idle, indefinite, timed, matching Auto, waiting Auto, cooling, low-battery, adapter-required, and error states. `Tools/VerifyAdvancedSettings.swift` checks real assertion release and recovery, timer preservation, Auto behavior, simulated sleep, saved preferences, and native menu bar countdown visibility. Live checks should exercise Settings opening, native focus, switch bindings, rule selection/removal, and keyboard shortcuts. Browser sidecars are historical semantic previews, not native visual specifications.
+The native source and window captures define the UI. Browser previews are historical and aren't a visual spec.
+
+- `Tools/RenderSettings.swift`: every tab in light and dark, with empty, populated, and paused states, plus toolbar navigation and sizing.
+- `Tools/RenderMenu.swift`: every menu state, including pauses and errors.
+- `Tools/VerifyAdvancedSettings.swift`: pausing and resuming, timers, Auto Awake, simulated sleep, saved preferences, and the countdown.
+
+By hand, check that Settings opens, and try focus, checkboxes, adding and removing rules, and keyboard shortcuts.

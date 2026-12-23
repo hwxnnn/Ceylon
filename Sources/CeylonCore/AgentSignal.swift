@@ -51,7 +51,8 @@ struct AgentSignalStore {
                   signal.startedAt.isFinite, signal.updatedAt.isFinite else { continue }
             let age = now.timeIntervalSince1970 - signal.updatedAt
             // Only publishers remove records. An atomic renewal can replace the file after this read.
-            guard signal.working, age < (signal.family == "cursor" ? 300 : 35),
+            // Hook-based adapters can't renew a lease while a tool runs or an approval is pending.
+            guard signal.working, age < (["cursor", "antigravity"].contains(signal.family) ? 300 : 35),
                   let process = owners[signal.pid], let started = startTime(signal.pid),
                   abs(started - signal.startedAt) < 2,
                   age >= -5,
@@ -70,6 +71,7 @@ struct AgentSignalStore {
         case "cursor": cli = .cursorCLI; desktop = .cursorDesktop
         case "opencode": cli = .opencodeCLI; desktop = .opencodeDesktop
         case "pi": cli = .piCLI; desktop = nil
+        case "antigravity": cli = .antigravityCLI; desktop = .antigravityDesktop
         default: return nil
         }
         guard process.codingAgent == cli || (desktop != nil && process.codingAgent == desktop) else { return nil }
@@ -116,22 +118,37 @@ enum CursorHookConfiguration {
 
     static func merging(_ data: Data?, command: String) throws -> Data {
         var config: [String: Any] = [:]
-        if let data {
-            guard let value = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw invalid() }
+        if let data, !data.isEmpty {
+            guard let value = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw invalid() }
             config = value
         }
         if let value = config["hooks"], !(value is [String: Any]) { throw invalid() }
         var hooks = config["hooks"] as? [String: Any] ?? [:]
+        let original = config, originalHooks = hooks
+        let entry: [String: Any] = ["command": command, "timeout": 5, "failClosed": false]
         for event in CursorActivityEvent.events {
             if let value = hooks[event], !(value is [[String: Any]]) { throw invalid() }
             var entries = hooks[event] as? [[String: Any]] ?? []
             entries.removeAll(where: isCeylonHook)
-            entries.append(["command": command, "timeout": 5, "failClosed": false])
+            entries.append(entry)
             hooks[event] = entries
         }
         config["hooks"] = hooks
         if config["version"] == nil { config["version"] = 1 }
-        return try JSONSerialization.data(withJSONObject: config, options: [.prettyPrinted, .sortedKeys])
+        return try JSONText.edit(data, expecting: config) { text in
+            if original["version"] == nil { try text.append(1, key: "version", to: []) }
+            if original["hooks"] == nil { try text.append([String: Any](), key: "hooks", to: []) }
+            for event in CursorActivityEvent.events {
+                guard let entries = originalHooks[event] as? [[String: Any]] else {
+                    try text.append([entry], key: event, to: [.key("hooks")])
+                    continue
+                }
+                for index in entries.indices.reversed() where isCeylonHook(entries[index]) {
+                    try text.remove([.key("hooks"), .key(event), .index(index)])
+                }
+                try text.append(entry, to: [.key("hooks"), .key(event)])
+            }
+        }
     }
 
     static func containsCeylonHook(_ data: Data) -> Bool {
@@ -144,13 +161,22 @@ enum CursorHookConfiguration {
     static func removing(_ data: Data) throws -> Data {
         guard var config = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               var hooks = config["hooks"] as? [String: Any] else { throw invalid() }
+        let original = hooks
         for (event, value) in hooks {
             guard var entries = value as? [[String: Any]], entries.contains(where: isCeylonHook) else { continue }
             entries.removeAll(where: isCeylonHook)
             if entries.isEmpty { hooks.removeValue(forKey: event) } else { hooks[event] = entries }
         }
         config["hooks"] = hooks
-        return try JSONSerialization.data(withJSONObject: config, options: [.prettyPrinted, .sortedKeys])
+        return try JSONText.edit(data, expecting: config) { text in
+            for (event, value) in original {
+                guard let entries = value as? [[String: Any]], entries.contains(where: isCeylonHook) else { continue }
+                if entries.allSatisfy(isCeylonHook) { try text.remove([.key("hooks"), .key(event)]); continue }
+                for index in entries.indices.reversed() where isCeylonHook(entries[index]) {
+                    try text.remove([.key("hooks"), .key(event), .index(index)])
+                }
+            }
+        }
     }
 
     private static func isCeylonHook(_ entry: [String: Any]) -> Bool {
@@ -159,7 +185,68 @@ enum CursorHookConfiguration {
 
     private static func invalid() -> Error {
         NSError(domain: "Ceylon.AgentIntegration", code: 1, userInfo: [
-            NSLocalizedDescriptionKey: "Cursor’s hooks file has an unsupported format. Existing hooks were left unchanged."
+            NSLocalizedDescriptionKey: String(localized: "Cursor’s hooks file has an unsupported format. Existing hooks were left unchanged.")
+        ])
+    }
+}
+
+enum AntigravityActivityEvent {
+    static let toolEvents = ["PostToolUse"]
+    static let flatEvents = ["PreInvocation", "PostInvocation", "Stop"]
+
+    /// PreToolUse is not observed: it fires before approval prompts and expects a permission decision.
+    static func working(_ event: String, payload: [String: Any]) -> Bool? {
+        switch event {
+        case "PreInvocation", "PostInvocation", "PostToolUse": return true
+        // Longer commands move to the background, which ends the turn until they finish and Antigravity continues.
+        case "Stop": return payload["fullyIdle"] as? Bool == false && payload["terminationReason"] as? String != "USER_CANCELED"
+        default: return nil
+        }
+    }
+}
+
+/// Antigravity's shared `~/.gemini/config/hooks.json` maps hook names to event handlers.
+/// Ceylon owns one named hook and never edits the others.
+enum AntigravityHookConfiguration {
+    static let suffix = " --ceylon-antigravity-hook"
+    static let name = "ceylon-activity"
+
+    static func merging(_ data: Data?, command: String) throws -> Data {
+        var config: [String: Any] = [:]
+        if let data, !data.isEmpty {
+            guard let value = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw invalid() }
+            config = value
+        }
+        let handler: [String: Any] = ["type": "command", "command": command, "timeout": 5]
+        var hook: [String: Any] = [:]
+        for event in AntigravityActivityEvent.flatEvents { hook[event] = [handler] }
+        for event in AntigravityActivityEvent.toolEvents { hook[event] = [["matcher": "*", "hooks": [handler]]] }
+        let replaces = config[name] != nil
+        config[name] = hook
+        return try JSONText.edit(data, expecting: config) { text in
+            if replaces { try text.remove([.key(name)]) }
+            try text.append(hook, key: name, to: [])
+        }
+    }
+
+    static func containsCeylonHook(_ data: Data) -> Bool {
+        guard let config = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let hook = config[name] as? [String: Any],
+              let handlers = hook["Stop"] as? [[String: Any]] else { return false }
+        return handlers.contains { ($0["command"] as? String)?.hasSuffix(suffix) == true }
+    }
+
+    /// Removes Ceylon's named hook. Returns nil when nothing else remains in the file.
+    static func removing(_ data: Data) throws -> Data? {
+        guard var config = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw invalid() }
+        config.removeValue(forKey: name)
+        if config.isEmpty { return nil }
+        return try JSONText.edit(data, expecting: config) { try $0.remove([.key(name)]) }
+    }
+
+    private static func invalid() -> Error {
+        NSError(domain: "Ceylon.AgentIntegration", code: 3, userInfo: [
+            NSLocalizedDescriptionKey: String(localized: "Antigravity’s hooks file has an unsupported format. Existing hooks were left unchanged.")
         ])
     }
 }

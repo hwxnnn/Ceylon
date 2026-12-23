@@ -8,18 +8,51 @@ Native macOS.
 
 ## Stack
 
-SwiftUI app, AppKit integration, IOKit power assertions, ServiceManagement helper. The user explicitly requested SwiftUI Settings.
+SwiftUI with AppKit, IOKit power assertions, and a ServiceManagement helper. The user specifically asked for SwiftUI Settings.
 
 ## Product Purpose
 
-Keep a Mac awake from a simple menu bar control. Offer closed-lid operation with the display awake at zero built-in brightness to avoid locking on display sleep, plus access to macOS settings for ordinary display sleep.
+Keep a Mac awake with a simple menu bar control. It can also run with the lid closed, keeping the built-in display awake at zero brightness so the Mac doesn't lock. For ordinary display sleep, it links to the macOS Lock Screen settings.
 
 ## Capabilities and Constraints
 
-Native macOS preferences with icon-and-label toolbar tabs, compact checkbox forms, selectable rule lists, and system appearance. A compact native menu bar panel shows the status or countdown beside a standard Start or End button, with Auto as the first option in the segmented duration picker. Settings and Quit are in the header’s More menu. Panel text uses subtle fades. No unnecessary descriptions, subtext, or glyphs. General contains login, display, closed-lid behavior, helper approval, and Lock Screen access. Advanced contains Heat Protection, configurable low-battery protection, power-adapter-only operation, ending manual sessions on system sleep, an optional timed-session countdown beside the menu bar cup, and removal of Ceylon’s system components. New behavior is opt-in; enabling closed-lid mode also turns on Heat Protection. Power protections pause both manual and automatic keep-awake without changing timer deadlines. The menu bar remembers the last duration choice, including Auto. Smart configures automatic keep-awake in separate Apps, Agents, and Commands groups, followed by the release delay. Essential explanations use tooltips; approval actions and errors appear only when relevant.
+### Interface
 
-Automatic requests match any enabled selected app, any supported Codex, Claude Code, Cursor, or OpenCode source on desktop or CLI, or Pi on CLI, or an exact command name/path such as `wget`. Apps, Agents, and Commands each have a persisted group toggle. When Agents is enabled, all supported agents are monitored; there is no per-agent selection. Disabling a group preserves its saved rules. Disabling every group ends automatic keep-awake, including grace periods. Coding-agent rules require active local turn evidence; idle sessions do not count. Custom app and command rules still match presence. Auto allows sleep immediately or after the selected delay once all matches clear, and holds the Mac awake again when a rule matches. End or selecting another duration stops Auto. Matches name the agent product only (for example “Codex”), never the desktop or CLI variant. Detection uses local process ownership and session lifecycle records for Codex/Claude Code, plus managed local Cursor hooks and OpenCode/Pi lifecycle adapters. Adapters are installed only after the user confirms Install Adapters…, only for agents whose configuration folder exists, and can be removed from Smart settings. Adapters preserve existing configuration and validate fresh signals against the owning process start time. Message text is not retained. Closed-lid operation requires privileged power management. Password policy remains controlled by macOS.
+- A compact menu bar panel shows the status or countdown beside a round play or stop button. Auto comes first in the duration picker, which is always visible but greyed out when no session is on, and the last choice is remembered. Settings, the remaining-time toggle, and Quit are in the More menu.
+- Settings uses native tabs, checkboxes, and lists, and follows the system appearance.
+- **General:** login, display, closed-lid mode, helper approval, the menu's four times, and Lock Screen access.
+- **Auto Awake:** Apps, Agents, and Commands, then the release delay.
+- **Advanced:** Heat Protection, low-battery and power-adapter options, ending manual sessions on sleep, what happens when a countdown ends (Go to sleep by default, or Set to Auto), the menu bar countdown, language, and uninstall.
+- Keep it quiet: subtle fades, no unnecessary text or icons, explanations in tooltips, and errors or approvals only when needed.
+
+### Auto Awake
+
+- Keeps the Mac awake while any enabled rule matches: an open app, a working agent, or an exact command name or path such as `wget`.
+- Supports Codex, Claude Code, Cursor, OpenCode, and Antigravity on desktop and CLI, and Pi on CLI. Settings lists only those installed. Each can be turned off, all are on by default, and they're named by product only, such as “Codex”.
+- Users can add other agents with a script: exit 0 means working, 1 means idle, anything else is an error. It runs only during Auto Awake or when tested.
+- Agents count only during an active turn. Claude Code's status file says when it's waiting. Codex doesn't log approval prompts, so after five quiet minutes only a running command counts, unless Codex can't be asking. Claude Code versions without a status file follow the same rule. Apps and commands count whenever they're running.
+- When all matches end, the Mac can sleep immediately or after the chosen delay. A new match keeps it awake again.
+- Turning a group off keeps its rules. Turning them all off ends Auto Awake and any pending delay. End or another duration also stops it.
+
+### Agent detection
+
+- Codex and Claude Code are detected from local processes and session records.
+- Detecting any agent requires the plugin, called “플러그인” in Korean. It's installed only after the user confirms. It adds local hooks for Cursor and Antigravity and extensions for OpenCode and Pi, only if they're installed and have a configuration folder. Codex, Claude Code, and custom agents are off without it too.
+- The plugin preserves existing configuration, and each signal is checked against the process that sent it. Message text isn't kept.
+
+### Languages
+
+- English and Korean, following the system unless the user picks one in Advanced. That choice is the same per-app language macOS uses. Agent and product names stay in English.
+- In Korean, Auto Awake is “자동”, keeping awake is “깨우기”, and the lid is “화면”. Never use “잠자기”. Instructions end in “-세요”. Names of macOS settings match macOS.
+- In both languages, call the helper just Ceylon in the app.
+
+### Limits
+
+- New behavior is opt-in, except that closed-lid mode also turns on Heat Protection.
+- Power protection pauses manual sessions and Auto Awake without moving timer deadlines.
+- Closed-lid mode needs privileged power management.
+- macOS controls the password policy.
 
 ## Brand Commitments
 
-Ceylon name, supplied Ceylon.icon and menubar.png artwork.
+Keep the Ceylon name and the supplied `Ceylon.icon` and `menubar.png` artwork.

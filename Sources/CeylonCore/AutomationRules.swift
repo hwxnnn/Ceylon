@@ -1,24 +1,67 @@
 import Foundation
 
-enum CodingAgent: String, Codable, CaseIterable, Identifiable {
-    case codexDesktop, codexCLI, claudeDesktop, claudeCLI
-    case cursorDesktop, cursorCLI, opencodeDesktop, opencodeCLI, piCLI
+/// A built-in agent, covering its desktop and CLI variants. Settings turns detection on or off per product.
+enum AgentProduct: String, Codable, CaseIterable, Identifiable {
+    case codex, claudeCode, cursor, openCode, antigravity, pi
 
     var id: String { rawValue }
-
-    /// The product name shown in the UI. Desktop and CLI variants share one name.
     var title: String {
         switch self {
-        case .codexDesktop, .codexCLI: "Codex"
-        case .claudeDesktop, .claudeCLI: "Claude Code"
-        case .cursorDesktop, .cursorCLI: "Cursor"
-        case .opencodeDesktop, .opencodeCLI: "OpenCode"
-        case .piCLI: "Pi"
+        case .codex: "Codex"
+        case .claudeCode: "Claude Code"
+        case .cursor: "Cursor"
+        case .openCode: "OpenCode"
+        case .antigravity: "Antigravity"
+        case .pi: "Pi"
         }
     }
 
     /// Variants of the same product produce a single automatic match.
     var matchID: String { "agent:\(title)" }
+
+    /// The commands its CLI installs. Cursor's generic "agent" alias is left out.
+    var commandNames: [String] {
+        switch self {
+        case .codex: ["codex"]
+        case .claudeCode: ["claude"]
+        case .cursor: ["cursor-agent"]
+        case .openCode: ["opencode"]
+        case .antigravity: ["agy", "antigravity"]
+        case .pi: ["pi"]
+        }
+    }
+
+    /// Desktop apps to find by name as well as by bundle identifier.
+    var applicationNames: [String] {
+        switch self {
+        case .cursor: ["Cursor.app"]
+        case .antigravity: ["Antigravity.app", "Antigravity IDE.app"]
+        case .codex, .claudeCode, .openCode, .pi: []
+        }
+    }
+}
+
+enum CodingAgent: String, Codable, CaseIterable, Identifiable {
+    case codexDesktop, codexCLI, claudeDesktop, claudeCLI
+    case cursorDesktop, cursorCLI, opencodeDesktop, opencodeCLI, piCLI
+    case antigravityDesktop, antigravityCLI
+
+    var id: String { rawValue }
+
+    var product: AgentProduct {
+        switch self {
+        case .codexDesktop, .codexCLI: .codex
+        case .claudeDesktop, .claudeCLI: .claudeCode
+        case .cursorDesktop, .cursorCLI: .cursor
+        case .opencodeDesktop, .opencodeCLI: .openCode
+        case .piCLI: .pi
+        case .antigravityDesktop, .antigravityCLI: .antigravity
+        }
+    }
+
+    /// The product name shown in the UI. Desktop and CLI variants share one name.
+    var title: String { product.title }
+    var matchID: String { product.matchID }
 
     var bundleIdentifiers: Set<String> {
         switch self {
@@ -26,7 +69,8 @@ enum CodingAgent: String, Codable, CaseIterable, Identifiable {
         case .claudeDesktop: ["com.anthropic.claudefordesktop", "com.anthropic.Claude"]
         case .cursorDesktop: ["com.todesktop.230313mzl4w4u92"]
         case .opencodeDesktop: ["ai.opencode.desktop", "ai.opencode.desktop.dev"]
-        case .codexCLI, .claudeCLI, .cursorCLI, .opencodeCLI, .piCLI: []
+        case .antigravityDesktop: ["com.google.antigravity"]
+        case .codexCLI, .claudeCLI, .cursorCLI, .opencodeCLI, .piCLI, .antigravityCLI: []
         }
     }
 }
@@ -68,10 +112,10 @@ enum AutomationGracePeriod: Int, Codable, CaseIterable, Identifiable {
     var id: Int { rawValue }
     var title: String {
         switch self {
-        case .immediately: "Immediately"
-        case .thirtySeconds: "After 30 seconds"
-        case .oneMinute: "After 1 minute"
-        case .fiveMinutes: "After 5 minutes"
+        case .immediately: String(localized: "Immediately")
+        case .thirtySeconds: String(localized: "After 30 seconds")
+        case .oneMinute: String(localized: "After 1 minute")
+        case .fiveMinutes: String(localized: "After 5 minutes")
         }
     }
 }
@@ -82,15 +126,23 @@ struct AutomationConfiguration: Codable, Equatable {
     var commandsEnabled = true
     var applications: [ApplicationRule] = []
     var commands: [CommandRule] = []
+    /// Stored as exclusions so agents added in a later version are detected by default.
+    var disabledAgents: Set<AgentProduct> = []
+    var customAgents: [CustomAgentRule] = []
     var gracePeriod = AutomationGracePeriod.thirtySeconds
 
     var hasEnabledConditions: Bool { appsEnabled || agentsEnabled || commandsEnabled }
-    var needsProcessScan: Bool { agentsEnabled || (commandsEnabled && commands.contains(where: \.isEnabled)) }
+    var needsProcessScan: Bool { !enabledAgents.isEmpty || (commandsEnabled && commands.contains(where: \.isEnabled)) }
+
+    /// The agents to look for, which is none while the group is off.
+    var enabledAgents: Set<AgentProduct> { agentsEnabled ? Set(AgentProduct.allCases).subtracting(disabledAgents) : [] }
+    var enabledCustomAgents: [CustomAgentRule] { agentsEnabled ? customAgents.filter(\.isEnabled) : [] }
 
     init() {}
 
     private enum CodingKeys: String, CodingKey {
         case appsEnabled, agentsEnabled, commandsEnabled, applications, commands, gracePeriod
+        case disabledAgents, customAgents
     }
 
     init(from decoder: Decoder) throws {
@@ -101,6 +153,9 @@ struct AutomationConfiguration: Codable, Equatable {
         commandsEnabled = try values.decodeIfPresent(Bool.self, forKey: .commandsEnabled) ?? true
         applications = try values.decodeIfPresent([ApplicationRule].self, forKey: .applications) ?? []
         commands = try values.decodeIfPresent([CommandRule].self, forKey: .commands) ?? []
+        // An agent this version doesn't know must not discard the other rules.
+        disabledAgents = Set((try values.decodeIfPresent([String].self, forKey: .disabledAgents) ?? []).compactMap(AgentProduct.init(rawValue:)))
+        customAgents = try values.decodeIfPresent([CustomAgentRule].self, forKey: .customAgents) ?? []
         // A delay from a newer version must not discard the rest of the saved configuration.
         gracePeriod = (try? values.decode(AutomationGracePeriod.self, forKey: .gracePeriod)) ?? .thirtySeconds
     }
@@ -126,21 +181,37 @@ struct RunningProcessInfo {
             ["codex", "codex-cli", "claude", "cursor-agent", "agent", "opencode", "pi"].contains(name)
     }
 
-    private static let interpreters: Set<String> = ["node", "nodejs", "bun", "bun.exe", "deno", "python", "python3", "ruby", "perl", "bash", "zsh", "sh", "fish"]
+    // Framework builds of Python (Homebrew, Xcode, python.org) run as "Python" inside Python.app.
+    private static let interpreters: Set<String> = ["node", "nodejs", "bun", "bun.exe", "deno", "python", "python3", "Python", "ruby", "perl", "bash", "zsh", "sh", "fish"]
+    private static let shells: Set<String> = ["bash", "zsh", "sh", "fish"]
 
     /// Recognize interpreter entry points without matching prompts, flags, or environment variables.
     var scriptPath: String? {
-        guard Self.interpreters.contains(executableName) || executableName.hasPrefix("python3.") else { return nil }
-        let shells: Set<String> = ["bash", "zsh", "sh", "fish"]
-        let valueOptions: Set<String> = ["--require", "-r", "--import", "--loader", "--conditions", "--inspect-port", "--title", "--max-old-space-size", "-W", "-X"]
-        let switches: Set<String> = ["--no-warnings", "--enable-source-maps", "--experimental-strip-types", "--inspect", "--inspect-brk", "-u", "-O", "-OO", "-B", "-E", "-I", "-i", "-s", "-S", "-v", "-x", "-n", "-l", "-f"]
+        guard Self.interpreters.contains(executableName) || isPython else { return nil }
+        if Self.shells.contains(executableName) { return shellScriptPath }
+        if executableName == "deno" || executableName.hasPrefix("bun") { return runtimeScriptPath }
+        guard let index = entryPointIndex, arguments[index - 1] != "-m" else { return nil }
+        return arguments[index]
+    }
+
+    private var isPython: Bool { ["python", "python3", "Python"].contains(executableName) || executableName.hasPrefix("python3.") }
+
+    /// The module in `python3 -m module`.
+    private var moduleName: String? {
+        guard isPython, let index = entryPointIndex, arguments[index - 1] == "-m" else { return nil }
+        return arguments[index]
+    }
+
+    /// The position of the script, or of the module after Python's `-m`.
+    private var entryPointIndex: Int? {
+        let valueOptions: Set<String> = ["--require", "-r", "--import", "--loader", "--experimental-loader", "--conditions", "-C", "--inspect-port", "--title", "--max-old-space-size", "--watch-path", "-W", "-X"]
+        let switches: Set<String> = ["--no-warnings", "--enable-source-maps", "--experimental-strip-types", "--use-system-ca", "--use-openssl-ca", "--use-bundled-ca", "--inspect", "--inspect-brk", "--inspect-wait", "--watch", "--watch-preserve-output", "--expose-gc", "--trace-warnings", "--trace-uncaught", "--preserve-symlinks", "-u", "-O", "-OO", "-B", "-E", "-I", "-i", "-s", "-S", "-v", "-x", "-n", "-l", "-f", "-w", "-T"]
         var index = 1
         while index < arguments.count {
             let argument = arguments[index]
-            // These arguments contain code or module names, not an executable script path.
+            if argument == "-m", isPython { index += 1; break }
+            // These arguments contain code, not an executable script path.
             if ["-c", "-e", "-p", "--eval", "--print", "-m"].contains(argument) { return nil }
-            if shells.contains(executableName), argument.hasPrefix("-"), !argument.hasPrefix("--"),
-               argument.dropFirst().contains("c") { return nil }
             if argument == "--" { index += 1; break }
             if argument.hasPrefix("-") {
                 if valueOptions.contains(argument) { index += 2; continue }
@@ -149,6 +220,53 @@ struct RunningProcessInfo {
                 continue
             }
             break
+        }
+        return index < arguments.count && !arguments[index].isEmpty ? index : nil
+    }
+
+    /// Deno and Bun take a script directly or after `run`. Other bare words are their own subcommands.
+    private var runtimeScriptPath: String? {
+        let valueOptions: Set<String> = executableName == "deno"
+            ? ["-c", "--config", "--import-map", "--cert", "--location", "--ext", "--seed", "-L", "--log-level", "--preload", "--import", "--require"]
+            : ["-r", "--preload", "--require", "--import", "--cwd", "--port", "--conditions", "--title", "-F", "--filter", "-d", "--define", "-l", "--loader"]
+        let switches: Set<String> = ["-A", "-P", "-q", "--quiet", "--watch", "--watch-hmr", "--hot", "--check", "--cached-only", "--reload", "-b", "--bun", "--smol", "--silent", "--if-present", "--inspect", "--inspect-brk", "--inspect-wait", "-R", "-W", "-N", "-E", "-S"]
+        let switchPrefixes = ["--allow-", "--deny-", "--no-", "--unstable"]
+        var hasRun = false
+        var index = 1
+        while index < arguments.count {
+            let argument = arguments[index]
+            if argument == "run", !hasRun { hasRun = true; index += 1; continue }
+            if argument == "--" { index += 1; break }
+            guard argument.hasPrefix("-") else { break }
+            if valueOptions.contains(argument) { index += 2; continue }
+            // Deno's -r reloads its cache. An unknown option may take a value, so what follows can't be trusted.
+            guard switches.contains(argument) || (argument == "-r" && executableName == "deno") || argument.contains("=") && argument.hasPrefix("-") ||
+                    switchPrefixes.contains(where: argument.hasPrefix) else { return nil }
+            index += 1
+        }
+        guard index < arguments.count, !arguments[index].isEmpty else { return nil }
+        let script = arguments[index]
+        return hasRun || script.contains("/") || script.contains(".") ? script : nil
+    }
+
+    /// Shells combine single-letter options ("-eu", "-eo pipefail"), and "-e" doesn't take code as it does elsewhere.
+    private var shellScriptPath: String? {
+        let longValueOptions: Set<String> = ["--rcfile", "--init-file", "--init-command", "--features", "--profile"]
+        var index = 1
+        while index < arguments.count {
+            let argument = arguments[index]
+            if argument == "--" || argument == "-" { index += 1; break }
+            guard argument.hasPrefix("-") || argument.hasPrefix("+") else { break }
+            if argument.hasPrefix("--") {
+                if argument == "--command" || argument.hasPrefix("--command=") { return nil }
+                index += longValueOptions.contains(argument) ? 2 : 1
+                continue
+            }
+            let options = argument.dropFirst()
+            // Code or standard input, not a script file.
+            if argument.hasPrefix("-"), options.contains("c") || options.contains("s") { return nil }
+            let takesValue = options.contains("o") || options.contains(executableName == "fish" ? "C" : "O")
+            index += takesValue ? 2 : 1
         }
         guard index < arguments.count, !arguments[index].isEmpty else { return nil }
         return arguments[index]
@@ -163,7 +281,9 @@ struct RunningProcessInfo {
             guard let workingDirectory else { return false }
             return Self.canonicalPath((workingDirectory as NSString).appendingPathComponent(scriptPath)) == expected
         }
-        return executableName == command || scriptPath.map { ($0 as NSString).lastPathComponent == command } == true
+        // A framework build's own executable is always "Python"; its first argument keeps the name that was run.
+        if executableName == "Python", arguments.first.map({ ($0 as NSString).lastPathComponent == command }) == true { return true }
+        return executableName == command || moduleName == command || scriptPath.map { ($0 as NSString).lastPathComponent == command } == true
     }
 
     var codingAgent: CodingAgent? {
@@ -174,6 +294,14 @@ struct RunningProcessInfo {
         let claude = executableName == "claude" || executablePath.contains("/.local/share/claude/versions/") || scriptName == "claude" ||
             (scriptName == "cli.js" && script?.contains("/@anthropic-ai/claude-code/") == true)
         if executableName == "Cursor", executablePath.contains("/Cursor.app/Contents/") { return .cursorDesktop }
+        // Antigravity's agent runs in the app's bundled language server, which also runs its hooks.
+        if ["Antigravity", "language_server"].contains(executableName),
+           executablePath.contains("/Antigravity.app/Contents/") || executablePath.contains("/Antigravity IDE.app/Contents/") {
+            return .antigravityDesktop
+        }
+        if (executableName == "antigravity" || executableName == "agy") && !executablePath.contains(".app/Contents/") {
+            return .antigravityCLI
+        }
         if executableName == "cursor-agent" ||
             (executableName == "agent" && executablePath.contains("/cursor-agent/")) ||
             (script?.contains("/cursor-agent/") == true && ["index.js", "cli.js"].contains(scriptName ?? "")) {
@@ -183,7 +311,8 @@ struct RunningProcessInfo {
             (scriptName == "opencode" && (script?.contains("/opencode-ai/") == true || script?.contains("/@opencode/cli/") == true)) {
             return .opencodeCLI
         }
-        if executableName == "pi" ||
+        // Pi renames its Node process to "pi", which also hides its script path.
+        if executableName == "pi" || scriptName == "pi" || (["node", "bun"].contains(executableName) && arguments.first == "pi") ||
             (["cli.js", "pi"].contains(scriptName ?? "") &&
              (script?.contains("/@earendil-works/pi-coding-agent/") == true || script?.contains("/@mariozechner/pi-coding-agent/") == true)) {
             return .piCLI
@@ -230,7 +359,7 @@ enum AutomationMatcher {
             matches.append(AutomationMatch(id: "app:\(rule.id)", title: rule.name, detail: rule.bundleIdentifier))
         }
         var matchedAgents = Set<String>()
-        for agent in CodingAgent.allCases where configuration.agentsEnabled && activeAgents.contains(agent) &&
+        for agent in CodingAgent.allCases where configuration.enabledAgents.contains(agent.product) && activeAgents.contains(agent) &&
             matchedAgents.insert(agent.matchID).inserted {
             matches.append(AutomationMatch(id: agent.matchID, title: agent.title))
         }

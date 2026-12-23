@@ -4,8 +4,16 @@ import Foundation
 /// Ceylon only touches agents whose configuration folder already exists.
 struct AgentIntegrationInstaller {
     enum Tool: String, CaseIterable, Identifiable {
-        case cursor = "Cursor", opencode = "OpenCode", pi = "Pi"
+        case cursor = "Cursor", opencode = "OpenCode", pi = "Pi", antigravity = "Antigravity"
         var id: String { rawValue }
+        var product: AgentProduct {
+            switch self {
+            case .cursor: .cursor
+            case .opencode: .openCode
+            case .pi: .pi
+            case .antigravity: .antigravity
+            }
+        }
     }
 
     static let adapterHeader = "// Ceylon agent activity adapter."
@@ -23,6 +31,9 @@ struct AgentIntegrationInstaller {
                 environment["XDG_CONFIG_HOME"].map { $0 + "/opencode" } ?? home.appendingPathComponent(".config/opencode").path)
         case .pi:
             return URL(fileURLWithPath: environment["PI_CODING_AGENT_DIR"] ?? home.appendingPathComponent(".pi/agent").path)
+        case .antigravity:
+            // The global customization root, shared by the desktop app and the `agy` CLI.
+            return home.appendingPathComponent(".gemini/config")
         }
     }
 
@@ -32,6 +43,7 @@ struct AgentIntegrationInstaller {
         case .cursor: return root(for: tool).appendingPathComponent("hooks.json")
         case .opencode: return root(for: tool).appendingPathComponent("plugins/ceylon-activity.js")
         case .pi: return root(for: tool).appendingPathComponent("extensions/ceylon-activity.js")
+        case .antigravity: return root(for: tool).appendingPathComponent("hooks.json")
         }
     }
 
@@ -46,38 +58,83 @@ struct AgentIntegrationInstaller {
     var installedTools: [Tool] {
         Tool.allCases.filter { tool in
             guard let data = try? Data(contentsOf: file(for: tool)) else { return false }
-            return tool == .cursor ? CursorHookConfiguration.containsCeylonHook(data) : Self.isCeylonAdapter(data)
+            switch tool {
+            case .cursor: return CursorHookConfiguration.containsCeylonHook(data)
+            case .antigravity: return AntigravityHookConfiguration.containsCeylonHook(data)
+            case .opencode, .pi: return Self.isCeylonAdapter(data)
+            }
         }
     }
 
-    func install() throws {
-        for tool in availableTools {
+    func install(for products: Set<AgentProduct> = Set(AgentProduct.allCases)) throws {
+        try forEach(availableTools.filter { products.contains($0.product) }) { tool in
             switch tool {
             case .cursor: try installCursorHooks()
             case .opencode: try installAdapter("opencode.js", to: file(for: tool))
             case .pi: try installAdapter("pi.js", to: file(for: tool))
+            case .antigravity: try installAntigravityHooks()
             }
         }
     }
 
+    /// One agent's unusable configuration must not stop the others. Every failure is reported afterwards.
+    private func forEach(_ tools: [Tool], _ operation: (Tool) throws -> Void) throws {
+        var failures: [Error] = []
+        for tool in tools {
+            do { try operation(tool) } catch { failures.append(error) }
+        }
+        guard failures.count > 1 else {
+            if let failure = failures.first { throw failure }
+            return
+        }
+        throw NSError(domain: "Ceylon.AgentIntegration", code: 4, userInfo: [
+            NSLocalizedDescriptionKey: failures.map(\.localizedDescription).joined(separator: "\n")
+        ])
+    }
+
     /// Removes only Ceylon's files and hook entries, preserving everything else.
     func uninstall() throws {
-        for tool in [Tool.opencode, .pi] {
+        try forEach(Tool.allCases) { tool in
             let url = file(for: tool)
-            if let data = try? Data(contentsOf: url), Self.isCeylonAdapter(data) {
-                try FileManager.default.removeItem(at: url)
+            guard let data = try? Data(contentsOf: url) else { return }
+            switch tool {
+            case .opencode, .pi:
+                if Self.isCeylonAdapter(data) { try FileManager.default.removeItem(at: url) }
+            case .cursor:
+                if CursorHookConfiguration.containsCeylonHook(data) { try write(CursorHookConfiguration.removing(data), to: url) }
+            case .antigravity:
+                guard AntigravityHookConfiguration.containsCeylonHook(data) else { return }
+                if let remaining = try AntigravityHookConfiguration.removing(data) { try write(remaining, to: url) }
+                else if isSymbolicLink(url) { try write(Data("{}\n".utf8), to: url) } // Keep the user's link and its target.
+                else { try FileManager.default.removeItem(at: url) }
             }
         }
-        let cursor = file(for: .cursor)
-        if let data = try? Data(contentsOf: cursor), CursorHookConfiguration.containsCeylonHook(data) {
-            try write(CursorHookConfiguration.removing(data), to: cursor)
+    }
+
+    private func isSymbolicLink(_ url: URL) -> Bool {
+        (try? FileManager.default.destinationOfSymbolicLink(atPath: url.path)) != nil
+    }
+
+    private var hookCommandPrefix: String {
+        "'" + executable.path.replacingOccurrences(of: "'", with: "'\\''") + "'"
+    }
+
+    private func installAntigravityHooks() throws {
+        let url = file(for: .antigravity)
+        let existing = FileManager.default.fileExists(atPath: url.path) ? try Data(contentsOf: url) : nil
+        let updated = try AntigravityHookConfiguration.merging(existing, command: hookCommandPrefix + AntigravityHookConfiguration.suffix)
+        guard existing != updated else { return }
+        if let existing, !AntigravityHookConfiguration.containsCeylonHook(existing) {
+            let backup = url.appendingPathExtension("ceylon-backup")
+            if !FileManager.default.fileExists(atPath: backup.path) { try write(existing, to: backup) }
         }
+        try write(updated, to: url)
     }
 
     private func installCursorHooks() throws {
         let cursor = file(for: .cursor)
         let existing = FileManager.default.fileExists(atPath: cursor.path) ? try Data(contentsOf: cursor) : nil
-        let command = "'" + executable.path.replacingOccurrences(of: "'", with: "'\\''") + "'" + CursorHookConfiguration.suffix
+        let command = hookCommandPrefix + CursorHookConfiguration.suffix
         let updated = try CursorHookConfiguration.merging(existing, command: command)
         guard existing != updated else { return }
         if let existing {
@@ -93,7 +150,7 @@ struct AgentIntegrationInstaller {
             if existing == data { return }
             guard Self.isCeylonAdapter(existing) else {
                 throw NSError(domain: "Ceylon.AgentIntegration", code: 2, userInfo: [
-                    NSLocalizedDescriptionKey: "An existing file at \(destination.path) wasn’t created by Ceylon and was left unchanged."
+                    NSLocalizedDescriptionKey: String(localized: "An existing file at \(destination.path) wasn’t created by Ceylon and was left unchanged.")
                 ])
             }
         }
@@ -102,8 +159,11 @@ struct AgentIntegrationInstaller {
     }
 
     private func write(_ data: Data, to url: URL) throws {
-        try data.write(to: url, options: .atomic)
-        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+        // An atomic write replaces the item at its path, so write through links (e.g. from a dotfiles folder).
+        let destination = url.resolvingSymlinksInPath()
+        let permissions = (try? FileManager.default.attributesOfItem(atPath: destination.path))?[.posixPermissions] ?? 0o600
+        try data.write(to: destination, options: .atomic)
+        try FileManager.default.setAttributes([.posixPermissions: permissions], ofItemAtPath: destination.path)
     }
 
     private static func isCeylonAdapter(_ data: Data) -> Bool {

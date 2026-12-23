@@ -61,13 +61,98 @@ final class AgentActivityTests: XCTestCase {
         process.standardInput = input
         try process.run()
         defer { if process.isRunning { process.terminate(); process.waitUntilExit() } }
+        // Leaves out any real agent open on this Mac.
+        func running() throws -> [RunningProcessInfo] { try ProcessSnapshot.capture().filter { $0.id == process.processIdentifier } }
         let detector = AgentActivityDetector()
-        XCTAssertTrue(detector.activeAgents(processes: try ProcessSnapshot.capture(), applications: []).contains(.codexCLI))
+        XCTAssertTrue(detector.activeAgents(processes: try running(), applications: []).contains(.codexCLI))
+        XCTAssertFalse(detector.activeAgents(processes: try running(), applications: [],
+                                             products: [.claudeCode]).contains(.codexCLI))
         let output = try FileHandle(forWritingTo: file)
         try output.seekToEnd()
         try output.write(contentsOf: Data((#"{"type":"event_msg","payload":{"type":"task_complete"}}"# + "\n").utf8))
         try output.close()
         XCTAssertTrue(process.isRunning)
-        XCTAssertFalse(detector.activeAgents(processes: try ProcessSnapshot.capture(), applications: []).contains(.codexCLI))
+        XCTAssertFalse(detector.activeAgents(processes: try running(), applications: []).contains(.codexCLI))
+    }
+
+    private func claudeState(_ record: String) -> Bool? { AgentActivityRecord.working(Data(record.utf8), codex: false) }
+
+    func testClaudeInterruptionEndsTheTurn() {
+        XCTAssertEqual(claudeState(#"{"type":"user","message":{"content":[{"type":"text","text":"[Request interrupted by user]"}]}}"#), false)
+        XCTAssertEqual(claudeState(#"{"type":"user","message":{"content":[{"type":"text","text":"[Request interrupted by user for tool use]"}]}}"#), false)
+        XCTAssertEqual(claudeState(#"{"type":"user","message":{"content":"[Request interrupted by user]"}}"#), false)
+        XCTAssertEqual(claudeState(#"{"type":"user","message":{"content":[{"type":"tool_result","content":"done"}]}}"#), true)
+    }
+
+    func testClaudeLocalCommandsDoNotStartATurn() {
+        XCTAssertNil(claudeState(#"{"type":"user","message":{"content":"<command-name>/model</command-name>"}}"#))
+        XCTAssertNil(claudeState(#"{"type":"user","message":{"content":"<local-command-stdout>ok</local-command-stdout>"}}"#))
+        // Prompt commands and shell input are followed by a model response.
+        XCTAssertEqual(claudeState(#"{"type":"user","message":{"content":"<command-message>review</command-message>"}}"#), true)
+        XCTAssertEqual(claudeState(#"{"type":"user","message":{"content":"<bash-input>ls</bash-input>"}}"#), true)
+    }
+
+    func testClaudeRetriesKeepTheTurnActiveUntilItGivesUp() throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".jsonl")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let detector = AgentActivityDetector()
+        let retrying = Self.working + #"{"type":"system","subtype":"api_error","retryAttempt":1,"maxRetries":10}"# + "\n"
+        try Data(retrying.utf8).write(to: file)
+        XCTAssertTrue(detector.isWorking(file, codex: false))
+        try Data((retrying + #"{"type":"assistant","isApiErrorMessage":true,"message":{"stop_reason":"stop_sequence"}}"# + "\n").utf8).write(to: file)
+        XCTAssertFalse(detector.isWorking(file, codex: false))
+    }
+
+    func testClaudeProjectNamesReplaceEverythingButASCIILettersAndDigits() {
+        XCTAssertEqual(AgentActivityDetector.claudeProjectName(for: "/Users/me/my_app.v2"), "-Users-me-my-app-v2")
+        XCTAssertEqual(AgentActivityDetector.claudeProjectName(for: "/tmp/프로젝트"), "-tmp-----")
+        XCTAssertEqual(AgentActivityDetector.claudeProjectName(for: "/tmp/프로젝트".decomposedStringWithCanonicalMapping), "-tmp-----")
+        XCTAssertEqual(AgentActivityDetector.claudeProjectName(for: "/tmp/é🙂"), "-tmp----")
+    }
+
+    private static let working = #"{"type":"assistant","message":{"stop_reason":"tool_use"}}"# + "\n"
+    private static let finished = #"{"type":"assistant","message":{"stop_reason":"end_turn"}}"# + "\n"
+
+    /// Runs idle stand-ins for Claude Code in one folder and reports whether its logs (oldest first) count as active.
+    private func isClaudeActive(folder: String, processes count: Int, logs: [String]) throws -> Bool {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let project = root.appendingPathComponent(folder)
+        try FileManager.default.createDirectory(at: project, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let binary = root.appendingPathComponent("claude")
+        try FileManager.default.copyItem(atPath: "/bin/sleep", toPath: binary.path)
+        let children = try (0..<count).map { _ in
+            let child = Process()
+            child.executableURL = binary
+            child.arguments = ["30"]
+            child.currentDirectoryURL = project
+            try child.run()
+            return child
+        }
+        defer { for child in children where child.isRunning { child.terminate(); child.waitUntilExit() } }
+        let ids = Set(children.map(\.processIdentifier))
+        let running = try ProcessSnapshot.capture().filter { ids.contains($0.id) }
+        XCTAssertEqual(running.count, count)
+        let path = try XCTUnwrap(ProcessSnapshot.workingDirectory(for: children[0].processIdentifier))
+        let projects = root.appendingPathComponent("projects")
+        let folder = projects.appendingPathComponent(AgentActivityDetector.claudeProjectName(for: path))
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        for (index, log) in logs.enumerated() {
+            let file = folder.appendingPathComponent("\(index).jsonl")
+            try Data(log.utf8).write(to: file)
+            try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: Double(index - 20))], ofItemAtPath: file.path)
+        }
+        return AgentActivityDetector(claudeProjects: projects).activeAgents(processes: running, applications: []).contains(.claudeCLI)
+    }
+
+    func testClaudeSessionsSharingAFolderAreAllConsidered() throws {
+        XCTAssertTrue(try isClaudeActive(folder: "app", processes: 2, logs: [Self.working, Self.finished]))
+        XCTAssertFalse(try isClaudeActive(folder: "app", processes: 2, logs: [Self.finished, Self.finished]))
+        // With one process, an older unfinished log was abandoned.
+        XCTAssertFalse(try isClaudeActive(folder: "app", processes: 1, logs: [Self.working, Self.finished]))
+    }
+
+    func testClaudeInANonASCIIFolderIsDetected() throws {
+        XCTAssertTrue(try isClaudeActive(folder: "프로젝트", processes: 1, logs: [Self.working]))
     }
 }

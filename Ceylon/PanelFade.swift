@@ -7,13 +7,30 @@ import SwiftUI
 /// `MenuBarExtra` owns its window and shows or hides it without an animation hook, so the
 /// window's own ordering is intercepted. Only windows registered here are affected.
 struct PanelFade: NSViewRepresentable {
-    func makeNSView(context: Context) -> NSView { Anchor() }
+    /// The window is kept after it closes, so the panel's clock and scrolling need to know when to stop.
+    @Binding var isPanelOpen: Bool
+
+    func makeNSView(context: Context) -> NSView {
+        let anchor = Anchor()
+        anchor.onChange = { [$isPanelOpen] open in
+            if $isPanelOpen.wrappedValue != open { $isPanelOpen.wrappedValue = open }
+        }
+        return anchor
+    }
     func updateNSView(_ nsView: NSView, context: Context) {}
 
     private final class Anchor: NSView {
+        var onChange: ((Bool) -> Void)?
+        private var observation: NSKeyValueObservation?
+
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
-            if let window { PanelFader.install(on: window) }
+            guard let window else { observation = nil; return }
+            PanelFader.install(on: window)
+            observation = window.observe(\.isVisible, options: [.initial, .new]) { [weak self] window, _ in
+                // Ordering can happen during a view update, when state must not change.
+                DispatchQueue.main.async { self?.onChange?(window.isVisible) }
+            }
         }
     }
 }

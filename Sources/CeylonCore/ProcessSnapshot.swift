@@ -14,19 +14,36 @@ enum ProcessSnapshot {
         var pids = [pid_t](repeating: 0, count: Int(count) + 128)
         let used = pids.withUnsafeMutableBytes { proc_listallpids($0.baseAddress, Int32($0.count)) }
         guard used > 0 else { throw snapshotError() }
+        // The short form is also readable for other users' processes, such as a command run with sudo.
+        var owners: [pid_t: (parent: pid_t, user: uid_t)] = [:]
+        for pid in pids.prefix(Int(used)) where pid > 0 {
+            var info = proc_bsdshortinfo()
+            guard proc_pidinfo(pid, PROC_PIDT_SHORTBSDINFO, 0, &info, Int32(MemoryLayout.size(ofValue: info))) > 0,
+                  info.pbsi_status != SZOMB else { continue }
+            owners[pid] = (pid_t(info.pbsi_ppid), info.pbsi_uid)
+        }
+        let user = getuid()
+        /// Whether this user runs the process or started it, which leaves out system services.
+        func isOurs(_ pid: pid_t) -> Bool {
+            var current = pid
+            var seen = Set<pid_t>()
+            while current > 1, seen.insert(current).inserted, let owner = owners[current] {
+                if owner.user == user { return true }
+                current = owner.parent
+            }
+            return false
+        }
         var processes: [RunningProcessInfo] = []
 
-        for pid in pids.prefix(Int(used)) where pid > 0 {
-            var info = proc_bsdinfo()
-            guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, Int32(MemoryLayout.size(ofValue: info))) > 0,
-                  info.pbi_status != SZOMB else { continue }
+        for (pid, owner) in owners.sorted(by: { $0.key > $1.key }) where isOurs(pid) {
             var path = [CChar](repeating: 0, count: 4 * Int(MAXPATHLEN))
             let bytes = path.withUnsafeMutableBytes { proc_pidpath(pid, $0.baseAddress, UInt32($0.count)) }
-            guard bytes > 0 else { continue }
-            let executable = String(cString: path)
+            // An update can delete a running agent's file, which leaves only the path it was started with.
+            guard let executable = bytes > 0 ? String(cString: path)
+                    : owner.user == user ? argumentData(for: pid).flatMap(decodeLaunchPath) : nil else { continue }
             let name = (executable as NSString).lastPathComponent
-            let arguments = info.pbi_uid == getuid() && RunningProcessInfo.needsArguments(executableName: name) ? arguments(for: pid) : []
-            var process = RunningProcessInfo(id: pid, parentID: Int32(info.pbi_ppid),
+            let arguments = owner.user == user && RunningProcessInfo.needsArguments(executableName: name) ? arguments(for: pid) : []
+            var process = RunningProcessInfo(id: pid, parentID: owner.parent,
                                              executablePath: executable, arguments: arguments)
             if let script = process.scriptPath, !script.hasPrefix("/") {
                 process.workingDirectory = workingDirectory(for: pid)
@@ -46,14 +63,24 @@ enum ProcessSnapshot {
     }
 
     private static func arguments(for pid: pid_t) -> [String] {
+        argumentData(for: pid).map(decodeArguments) ?? []
+    }
+
+    private static func argumentData(for pid: pid_t) -> Data? {
         var mib: [Int32] = [CTL_KERN, KERN_PROCARGS2, pid]
         var size = 0
         guard sysctl(&mib, 3, nil, &size, nil, 0) == 0, size > MemoryLayout<Int32>.size,
-              size <= 4 * 1_024 * 1_024 else { return [] }
+              size <= 4 * 1_024 * 1_024 else { return nil }
         var data = [UInt8](repeating: 0, count: size)
         let result = data.withUnsafeMutableBytes { sysctl(&mib, 3, $0.baseAddress, &size, nil, 0) }
-        guard result == 0 else { return [] }
-        return decodeArguments(Data(data.prefix(size)))
+        guard result == 0 else { return nil }
+        return Data(data.prefix(size))
+    }
+
+    /// The executable path in KERN_PROCARGS2, which comes before the arguments.
+    static func decodeLaunchPath(_ data: Data) -> String? {
+        let path = data.dropFirst(MemoryLayout<Int32>.size).prefix { $0 != 0 }
+        return path.isEmpty ? nil : String(decoding: path, as: UTF8.self)
     }
 
     /// KERN_PROCARGS2 contains argc, executable path, padding, argv, then environment.
@@ -79,7 +106,7 @@ enum ProcessSnapshot {
 
     private static func snapshotError() -> Error {
         NSError(domain: "Ceylon.Automation", code: 1, userInfo: [
-            NSLocalizedDescriptionKey: "macOS couldn’t read running processes. Ceylon will retry automatically."
+            NSLocalizedDescriptionKey: String(localized: "macOS couldn’t read running processes. Ceylon will retry automatically.")
         ])
     }
 }

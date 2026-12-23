@@ -1,6 +1,6 @@
 import AppKit
 
-/// Closed-lid mode's helper and Cursor's hook both reference the app's location, so offer to install
+/// Closed-lid mode's helper and the Cursor and Antigravity hooks reference the app's location, so offer to install
 /// Ceylon in Applications when it runs from Downloads, a disk image, or a translocated path.
 enum ApplicationsFolder {
     private static let suppressionKey = "skipMoveToApplications"
@@ -10,10 +10,10 @@ enum ApplicationsFolder {
         let source = Bundle.main.bundleURL
         guard !isInstalled(source), !UserDefaults.standard.bool(forKey: suppressionKey) else { return }
         let alert = NSAlert()
-        alert.messageText = "Move Ceylon to Applications?"
-        alert.informativeText = "Keep awake with lid closed and agent adapters work only when Ceylon is in the Applications folder."
-        alert.addButton(withTitle: "Move to Applications")
-        alert.addButton(withTitle: "Not Now")
+        alert.messageText = String(localized: "Move Ceylon to Applications?")
+        alert.informativeText = String(localized: "Keep awake with lid closed and the agent plugin work only when Ceylon is in the Applications folder.")
+        alert.addButton(withTitle: String(localized: "Move to Applications"))
+        alert.addButton(withTitle: String(localized: "Not Now"))
         alert.showsSuppressionButton = true
         NSApp.activate(ignoringOtherApps: true)
         let response = alert.runModal()
@@ -24,8 +24,8 @@ enum ApplicationsFolder {
         } catch {
             Log.app.error("Move to Applications failed: \(error.localizedDescription, privacy: .public)")
             let failure = NSAlert()
-            failure.messageText = "Ceylon couldn’t move itself"
-            failure.informativeText = "Quit Ceylon, then drag it into the Applications folder in Finder."
+            failure.messageText = String(localized: "Ceylon couldn’t move itself")
+            failure.informativeText = String(localized: "Quit Ceylon, then drag it into the Applications folder in Finder.")
             failure.runModal()
         }
         #endif
@@ -54,12 +54,6 @@ enum ApplicationsFolder {
         if !source.path.contains("/AppTranslocation/"), !source.path.hasPrefix("/Volumes/") {
             try? manager.trashItem(at: source, resultingItemURL: nil)
         }
-        // Relaunch from Applications once this process has exited.
-        let relaunch = Process()
-        relaunch.executableURL = URL(fileURLWithPath: "/bin/sh")
-        relaunch.arguments = ["-c", "while /bin/kill -0 \"$1\" 2>/dev/null; do /bin/sleep 0.2; done; /usr/bin/open \"$2\"",
-                              "ceylon-relaunch", String(ProcessInfo.processInfo.processIdentifier), destination.path]
-        try relaunch.run()
-        NSApp.terminate(nil)
+        try Relaunch.quitAndOpen(destination)
     }
 }

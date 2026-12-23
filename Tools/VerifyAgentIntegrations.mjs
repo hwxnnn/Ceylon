@@ -114,6 +114,11 @@ try {
   assert.equal(pi.state(session), undefined);
   emit("tool_result", { toolName: "question", toolCallId: "ask" });
   assert.equal(pi.state(session).working, true);
+  emit("ui_prompt_start", { kind: "confirm" });
+  pi.heartbeat();
+  assert.equal(pi.state(session), undefined, "An extension's prompt must not count as work.");
+  emit("ui_prompt_end");
+  assert.equal(pi.state(session).working, true);
   emit("agent_settled");
   assert.equal(pi.state(session), undefined);
   emit("agent_start");
@@ -121,6 +126,19 @@ try {
   emit("session_start");
   assert.equal(pi.state("pi-one"), undefined);
   emit("agent_start");
+  emit("session_shutdown");
+  // Pi throws from a context whose session has closed, and an uncaught error would end Pi.
+  emit("session_start");
+  emit("agent_start");
+  emit("agent_end", { willRetry: false });
+  emit("session_shutdown");
+  ctx.isIdle = () => { throw new Error("This extension ctx is stale"); };
+  pi.flush();
+  assert.equal(pi.state(session), undefined);
+  emit("session_start");
+  emit("agent_start");
+  pi.heartbeat();
+  assert.equal(pi.state(session), undefined, "A closed context must release its lease.");
   emit("session_shutdown");
   assert.equal(pi.state(session), undefined);
   assert.equal(pi.timers.size, 0);

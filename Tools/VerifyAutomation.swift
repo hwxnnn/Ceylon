@@ -11,7 +11,7 @@ struct VerifyAutomation {
     }
 
     @MainActor private static func verify() throws {
-        let suite = "com.ceylon.Ceylon.verify.\(UUID().uuidString)"
+        let suite = FileManager.default.temporaryDirectory.path + "/com.ceylon.Ceylon.verify.\(UUID().uuidString)"
         guard let defaults = UserDefaults(suiteName: suite) else { throw failure("Couldn’t create isolated preferences.") }
         defer { defaults.removePersistentDomain(forName: suite) }
         let model = AwakeModel(defaults: defaults)

@@ -40,11 +40,15 @@ export default function (pi) {
     if (!heartbeat) {
       heartbeat = setInterval(() => {
         if (!working) return;
-        if (context.isIdle()) { working = false; pending.clear(); }
+        if (isIdle(context)) { working = false; pending.clear(); }
         publish(); // Clear the lease when an older Pi version becomes idle.
       }, 10000);
       heartbeat.unref?.();
     }
+  }
+  // A context throws once its session has closed. Uncaught in a callback, that would end Pi itself.
+  function isIdle(ctx) {
+    try { return ctx.isIdle(); } catch { return true; }
   }
   pi.on("session_start", (_event, ctx) => { start(ctx); publish(); });
   pi.on("before_agent_start", (_event, ctx) => { start(ctx); working = true; publish(); });
@@ -53,7 +57,8 @@ export default function (pi) {
   pi.on("agent_settled", () => { working = false; pending.clear(); publish(); });
   pi.on("agent_end", (event, ctx) => {
     if (!event.willRetry) setImmediate(() => {
-      if (ctx.isIdle()) { working = false; pending.clear(); publish(); }
+      // The session may have closed or been replaced since. stop() has already cleared its lease.
+      if (heartbeat && isIdle(ctx)) { working = false; pending.clear(); publish(); }
     });
   });
   pi.on("tool_call", (event) => {
@@ -62,5 +67,8 @@ export default function (pi) {
     }
   });
   pi.on("tool_result", (event) => { pending.delete(event.toolCallId ?? event.toolName); publish(); });
+  // Extensions ask for permission and other input through these prompts. Older versions don't send them.
+  pi.on("ui_prompt_start", () => { pending.add("ui_prompt"); publish(); });
+  pi.on("ui_prompt_end", () => { pending.delete("ui_prompt"); publish(); });
   pi.on("session_shutdown", stop);
 }

@@ -1,32 +1,84 @@
 import Foundation
 
-enum SessionDuration: Int, CaseIterable, Identifiable {
-    case automatic = -1
-    case indefinitely = 0
-    case fifteenMinutes = 900
-    case thirtyMinutes = 1800
-    case oneHour = 3600
-    case twoHours = 7200
+/// Auto Awake, no limit, or a length of time in whole minutes. The raw value is what's saved, in seconds.
+struct SessionDuration: RawRepresentable, Hashable, Identifiable {
+    static let automatic = SessionDuration(seconds: -1)
+    static let indefinitely = SessionDuration(seconds: 0)
+    static let fifteenMinutes = SessionDuration(seconds: 900)
+    static let thirtyMinutes = SessionDuration(seconds: 1800)
+    static let oneHour = SessionDuration(seconds: 3600)
+    static let twoHours = SessionDuration(seconds: 7200)
 
+    /// The times the menu offers until the user changes them.
+    static let defaultTimes = [fifteenMinutes, thirtyMinutes, oneHour, twoHours]
+    static let minuteRange = 1...1440
+
+    let rawValue: Int
     var id: Int { rawValue }
 
+    private init(seconds: Int) { rawValue = seconds }
+
+    init?(rawValue: Int) {
+        guard rawValue == -1 || rawValue == 0 || (rawValue % 60 == 0 && Self.minuteRange.contains(rawValue / 60)) else { return nil }
+        self.rawValue = rawValue
+    }
+
+    init?(minutes: Int) {
+        guard Self.minuteRange.contains(minutes) else { return nil }
+        rawValue = minutes * 60
+    }
+
+    /// Reads what the user types: minutes alone, "1h 30m", "1.5 hours", "1:30", or "1시간 30분".
+    init?(text: String) {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let minutes: Double
+        if let match = text.wholeMatch(of: #/(\d{1,2}):([0-5]\d)/#) {
+            minutes = Double(match.1)! * 60 + Double(match.2)!
+        } else if let match = text.wholeMatch(of: #/(\d{1,4})/#) {
+            minutes = Double(match.1)!
+        } else if let match = text.wholeMatch(of: #/(?:(\d{1,2}(?:\.\d{1,2})?)\s*(?:hours|hour|hrs|hr|h|시간))?\s*(?:(\d{1,4})\s*(?:minutes|minute|mins|min|m|분))?/#),
+                  match.1 != nil || match.2 != nil {
+            minutes = (match.1.flatMap { Double($0) } ?? 0) * 60 + (match.2.flatMap { Double($0) } ?? 0)
+        } else { return nil }
+        self.init(minutes: Int(minutes.rounded()))
+    }
+
+    var isTimed: Bool { rawValue > 0 }
+
     var title: String {
-        switch self {
-        case .automatic: "Auto"
-        case .indefinitely: "Until turned off"
-        case .fifteenMinutes: "15 minutes"
-        case .thirtyMinutes: "30 minutes"
-        case .oneHour: "1 hour"
-        case .twoHours: "2 hours"
-        }
+        if self == .automatic { return String(localized: "Auto Awake") }
+        if self == .indefinitely { return String(localized: "Until turned off") }
+        return units(.wide)
+    }
+
+    /// Such as "1h 30m", which can also be typed back in.
+    var fieldText: String { units(.narrow) }
+
+    private func units(_ width: Duration.UnitsFormatStyle.UnitWidth) -> String {
+        Duration.seconds(rawValue).formatted(.units(allowed: [.hours, .minutes], width: width))
+    }
+
+    /// The same in every language.
+    var logName: String {
+        self == .automatic ? "Auto Awake" : self == .indefinitely ? "until turned off" : "\(rawValue / 60) minutes"
     }
 
     func deadline(from date: Date) -> Date? {
         rawValue > 0 ? date.addingTimeInterval(TimeInterval(rawValue)) : nil
     }
 
+    /// Whole seconds left, counting the current one. Allows for rounding when `now` falls exactly on a second.
+    static func secondsLeft(until deadline: Date, at now: Date) -> Int {
+        max(0, Int(ceil(deadline.timeIntervalSince(now) - 0.001)))
+    }
+
+    /// The last moment the seconds left changed. Clocks that tick from here all change together.
+    static func lastTick(before deadline: Date, at now: Date) -> Date {
+        deadline.addingTimeInterval(-TimeInterval(secondsLeft(until: deadline, at: now)))
+    }
+
     static func countdown(to deadline: Date, at now: Date) -> String {
-        let seconds = max(0, Int(ceil(deadline.timeIntervalSince(now))))
+        let seconds = secondsLeft(until: deadline, at: now)
         if seconds >= 3600 {
             return String(format: "%d:%02d:%02d", seconds / 3600, (seconds % 3600) / 60, seconds % 60)
         }
@@ -36,15 +88,17 @@ enum SessionDuration: Int, CaseIterable, Identifiable {
 
 /// What a timed session does when its countdown reaches zero.
 enum CountdownEndAction: String, CaseIterable, Identifiable {
+    /// Hand the session to Auto Awake, which keeps the Mac awake only while a rule matches.
     case setToAuto
+    /// End the session so the Mac sleeps on its normal schedule.
     case sleep
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
-        case .setToAuto: "Set to Auto"
-        case .sleep: "Go to sleep"
+        case .setToAuto: String(localized: "Set to Auto")
+        case .sleep: String(localized: "Go to sleep")
         }
     }
 }

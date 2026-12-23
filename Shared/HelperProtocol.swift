@@ -18,7 +18,9 @@ enum HelperIdentity {
 @objc(CeylonHelperProtocol) protocol CeylonHelperProtocol {
     /// Replies with an error message, or nil on success.
     func renewLease(reply: @escaping (String?) -> Void)
+    /// Keep the original selector for clients still running during an update.
     func endLease(reply: @escaping (String?) -> Void)
+    func endLeaseReportingOwnership(reply: @escaping (Bool, String?) -> Void)
     /// Replies with the running helper's code directory hash so the app can detect a stale helper.
     func codeIdentity(reply: @escaping (String?) -> Void)
     /// Restores the sleep setting and exits so launchd starts the helper bundled with the updated app.

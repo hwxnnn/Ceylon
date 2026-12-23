@@ -1,99 +1,192 @@
 # Ceylon guide
 
-A minimal native macOS menu bar app. Click the cup to keep the Mac awake automatically, indefinitely, or for 15 minutes, 30 minutes, 1 hour, or 2 hours. The cup fills and its teabag label becomes transparent when a session is active. Settings uses SwiftUI’s `Settings` scene with native icon-over-label toolbar tabs, compact checkbox forms, selectable rule lists, and tooltip-only explanations. The menu bar panel shows the session status or countdown beside the Start or End button. Choose Auto or a fixed duration with the segmented picker while a session is on. Settings and Quit are in the header’s More menu. Reduce Motion makes panel transitions immediate. Requires macOS 14 or later.
+Ceylon is a small menu bar app that keeps your Mac awake. It needs macOS 14 or later.
+
+Click the cup, then press the play button. While a session is on, use the time picker to choose **Auto**, 15 minutes, 30 minutes, 1 hour, 2 hours, or no limit. Press the selected time again to restart its countdown. To use other times, change them in **Settings → General → Timer buttons**: enter minutes, or a time such as `1h 30m`, up to 24 hours. A countdown that's already running isn't changed. The picker is greyed out when Ceylon is off. The cup fills while a session is active, and Ceylon remembers your last choice. Settings, Quit, and the switch for showing the remaining time in the menu bar are in the **More** menu.
+
+## Language
+
+Ceylon is available in English and Korean, and follows your Mac's language. To choose one yourself, use **Settings → Advanced → Language**, then reopen Ceylon when asked. Reopening ends the current session. This is the same setting as Ceylon's entry in **System Settings → General → Language & Region → Applications**.
+
+Translations are in `Ceylon/Localizable.xcstrings`. New text needs a Korean entry there. Messages sent by the closed-lid helper are added by hand, because the helper itself always replies in English.
 
 ## Build and run
 
-Open `Ceylon.xcodeproj`, choose your signing team for **both** targets, and run the **Ceylon** scheme. Both app and helper must have the same Apple signing team. XcodeGen can regenerate the project from `project.yml`.
+Open `Ceylon.xcodeproj`, choose the same signing team for **both** targets, and run the **Ceylon** scheme. Or use the command line:
 
 ```sh
-xcodegen generate
+xcodegen generate   # only to regenerate the project from project.yml
 xcodebuild -project Ceylon.xcodeproj -scheme Ceylon -configuration Debug -derivedDataPath build build
 open build/Build/Products/Debug/Ceylon.app
 swift test
 ```
 
-The provided Icon Composer artwork is the app icon, and `menubar.png` supplies the template menu bar icon. The app has no Dock icon. Ceylon remembers the last picker choice across relaunches. Press Start to use it.
+## Auto Awake
 
-## Automatic keep-awake
+Choose **Auto** to keep the Mac awake only while something you care about is running. Set the rules in **Settings → Auto Awake**:
 
-Start a session and select **Auto** to use the rules in **Settings → Smart**. Apps, Agents, and Commands each have a separate enable toggle. Turning a group off preserves its saved rules.
+- **Apps:** any app you pick, while it's open. Moving the app doesn't break its rule.
+- **Agents:** Codex, Claude Code, Cursor, OpenCode, and Antigravity (desktop or CLI), and Pi (CLI). They count only while working on a turn, not while idle. Most stop counting when they ask you a question. An approval prompt can keep the Mac awake for up to five minutes, as described below. Settings lists the ones installed on this Mac. Untick any you don't want detected, or [add your own](#custom-agents).
+- **Commands:** an exact name such as `wget`, or a full path. Scripts run by common interpreters work too, including `deno run`, `bun run`, and Python modules started with `-m`. So do commands run with `sudo`, but not scripts, because macOS hides what a root interpreter is running. Arguments, partial names, and shell expressions don't work.
 
-- **Apps:** select one or more `.app` bundles. Matching uses bundle identifiers, so moving an app does not break its rule.
-- **Agents:** enable **Keep awake when an agent is running** to monitor Codex, Claude Code, Cursor, and OpenCode on desktop or CLI, plus Pi on the CLI, including after upgrading from older saved agent selections. These require evidence of an active local turn, including tool execution. Open idle sessions and completed/cancelled turns do not match. Supported question/approval lifecycle events suspend the match.
-- **Commands:** enter an exact executable name such as `wget`, or a full path. Arguments, substrings, and shell expressions do not match. Recognized interpreter entry-point scripts are also supported. Background commands count; the command does not have to run in a particular terminal app.
+One match is enough. After the last one ends, **Allow sleep** decides whether the Mac can sleep right away or after 30 seconds, 1 minute, or 5 minutes. Auto Awake keeps watching until you press the stop button or choose a duration.
 
-Any match in an enabled group keeps the Mac awake. When the last match ends, **Allow sleep** controls whether sleep is allowed immediately or after 30 seconds, 1 minute, or 5 minutes. Auto keeps watching while sleep is allowed and reacquires the hold on the next match. Press **End** or choose another duration to stop watching. Turning every group off releases the hold and cancels a pending release delay. If a process scan fails, app rules continue to update. Ceylon retains previously matched process rules for ten seconds of retries, then applies the selected release delay.
+Turning a group off keeps its rules. Turning them all off lets the Mac sleep without the delay. If Ceylon can't read running processes, it keeps the previous matches for up to ten seconds, then applies the delay.
 
-Detection stays local. Codex and Claude Code use native process ownership and local session lifecycle records. Codex records must be held open by a live backend. Claude Code also supports a fallback to the most recently updated session in the live process’s current project; that fallback expires after five minutes without activity.
+### How agents are detected
 
-Cursor, OpenCode, and Pi report activity through small local lifecycle adapters. When one of them is installed, **Settings → Smart → Agents** shows **Install Adapters…**. Ceylon lists each change and installs only after you confirm, and only for agents whose configuration folder already exists; it never creates folders for agents you don’t use. While automatic mode and Agents are enabled, approved adapters are refreshed, so a newly installed agent is covered and Cursor’s hook follows the app if it moves. Running agents appear by product name only, such as “Codex”.
+Everything is read locally; work that runs only on a remote machine isn't detected.
 
-- **Cursor:** merges observer hooks into `~/.cursor/hooks.json`, retaining existing hooks and saving an original backup as `hooks.json.ceylon-backup`. The signed Ceylon executable handles these hooks without opening another app window. Prompt submission, thoughts and completed tools renew activity; final responses, stop, cancellation/denial failures, and session end release it. Cursor reloads hook configuration automatically. A silent Cursor record expires after five minutes; pending approvals without a lifecycle event cannot be identified immediately.
-- **OpenCode:** installs `~/.config/opencode/plugins/ceylon-activity.js`, supporting both V1 server hooks and V2 event subscriptions. Busy/retry work holds awake; idle, completion, cancellation, errors, and shutdown release it. Pending questions, forms, and permission requests suspend activity. The adapter honors `OPENCODE_CONFIG_DIR` or `XDG_CONFIG_HOME` when set in Ceylon’s environment.
-- **Pi:** installs `~/.pi/agent/extensions/ceylon-activity.js` (or `PI_CODING_AGENT_DIR`). It tracks agent start, final settlement, tool questions, session changes, and shutdown, retaining activity across automatic retries. Older versions also release once the runtime reports idle. Custom extensions that wait for user input without standard question/tool lifecycle events cannot be detected separately.
+Agent detection needs the Ceylon plugin. Until it's installed, no agent is detected, including Codex, Claude Code, and custom agents. Click **Install Plugin…** in the Agents group, then confirm. The table below lists what it changes.
 
-Restart OpenCode or reload its plugins if needed; run `/reload` in an already open Pi session, or restart Pi. OpenCode/Pi adapters refresh active leases every ten seconds; leases expire after 35 seconds without a refresh. Every signal is checked against a live matching process and its start time, preventing stale files or PID reuse from holding the Mac awake. Disabling Agents stops Ceylon’s agent scanning; the installed adapters remain available for the next enabled session.
+**Codex and Claude Code** need no changes of their own. Claude Code keeps a small status file for each open session, which says whether it's working or waiting for you, and Ceylon follows it. For Codex, and versions of Claude Code without that file, Ceylon reads the session logs and checks that the process is still running.
 
-Adapters save only agent/session identifiers, PID, process start time, timestamp, and working state under `~/Library/Application Support/Ceylon/AgentActivity`. Prompt and tool contents are not stored or sent anywhere. No API keys are required. Unsupported agent versions or unavailable lifecycle events leave the source inactive. Remote-only work is not detected. Explicit app and command rules continue to match presence, so selecting an agent as a custom app will still hold the Mac awake while that app is open.
+Those logs don't mention approval prompts. When a log has been quiet for five minutes in the middle of a turn, Ceylon looks for a command the agent is still running, or a working Claude Code subagent, and otherwise treats the agent as waiting for you. A tool that runs inside the agent for longer than that, without a command of its own, isn't noticed. Codex always counts until its turn ends if its approval policy is `never`, or if it isn't waiting for a tool.
 
-**Remove Adapters** in the same place deletes only Ceylon’s `ceylon-activity.js` files and only the Cursor hook entries whose command ends in ` --ceylon-cursor-hook`, preserving other hooks and extensions. [Cursor hooks](https://cursor.com/docs/hooks), [OpenCode plugins](https://opencode.ai/v2/docs/build/plugins/), and [Pi extensions](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/extensions.md) document the lifecycle APIs used here.
+**Cursor, OpenCode, Antigravity, and Pi** report their activity through the plugin. Ceylon only touches installed agents that already have a configuration folder, and adds the plugin to newly installed ones when Auto Awake starts.
 
-## Advanced power support
+| Agent | What's added | Good to know |
+| --- | --- | --- |
+| Cursor | Hooks in `~/.cursor/hooks.json` | A pending approval may not be noticed right away. |
+| Antigravity | A `ceylon-activity` hook in `~/.gemini/config/hooks.json` | A pending approval, or a turn you cancel with Esc, can keep the Mac awake for up to five minutes. |
+| OpenCode | `~/.config/opencode/plugins/ceylon-activity.js` | Respects `OPENCODE_CONFIG_DIR` and `XDG_CONFIG_HOME`. Restart it or reload plugins if needed. |
+| Pi | `~/.pi/agent/extensions/ceylon-activity.js` | Respects `PI_CODING_AGENT_DIR`. Run `/reload` or restart it if it's already open. Prompts from other extensions count as waiting for you, in Pi versions that report them. |
 
-**Settings → Advanced → Heat Protection** pauses manual and automatic keep-awake when macOS reports serious or critical thermal pressure. It releases system, display, and closed-lid keep-awake support so the Mac can sleep normally. Any still-active sessions resume at nominal or fair thermal pressure; timed sessions keep their original deadline. The menu and Advanced tab show when protection is active. This option is off by default and remembers your choice.
+Your existing hooks and the file's formatting are kept, and the original file is saved as `hooks.json.ceylon-backup`. Cursor and Antigravity activity expires after five minutes of silence, so a single longer tool run or background command can let the Mac sleep early. OpenCode and Pi check in every ten seconds and expire after 35.
 
-Advanced also includes these opt-in controls:
+The plugin saves only agent and session IDs, process details, a timestamp, and whether the agent is working. These go in `~/Library/Application Support/Ceylon/AgentActivity`. Prompts and tool contents are never saved.
 
-- **Pause at low battery:** releases manual and automatic keep-awake at or below a selected 10%, 20%, or 30% battery level (20% by default). It applies only while running on the internal battery. Sessions resume when connected to power or above the limit, keeping their original timer deadlines.
-- **Only keep awake on power adapter:** pauses both session types on battery or UPS power, resuming when unlimited external power is available. An unavailable power-source reading also pauses this mode until external power can be confirmed.
-- **End manual sessions when Mac sleeps:** clears the manual session on system sleep so it does not resume after waking. Automatic rules remain enabled. Closing the lid does not trigger this if closed-lid mode prevents system sleep.
-- **When countdown ends:** **Go to sleep** ends the session and lets macOS sleep on its normal schedule. **Set to Auto** switches to automatic rules. An existing keep-awake hold lasts until the initial check returns or five seconds pass, whichever comes first. No hold is added when the timed session is already paused.
-- **Show session countdown:** displays remaining time beside the menu bar cup during a timed manual session. The countdown is hidden during pauses and for indefinite or automatic sessions.
+To remove the plugin, use **Settings → Advanced → Uninstall Agent Plugin**, which removes only what Ceylon added and turns off agent detection. Unticking an agent stops detection but leaves the plugin in place.
 
-Battery and power-adapter pauses release system, display, and closed-lid support just like Heat Protection. The menu explains the current pause; Heat Protection takes precedence if multiple conditions apply. Battery monitoring uses local IOKit notifications. All choices persist across relaunches.
+**If an installed agent isn't listed,** its command is probably in a folder Ceylon doesn't check. Start the agent, then reopen the Auto Awake tab. It stays listed until Ceylon quits.
 
-General contains launch at login, keep display on, keep awake with lid closed, and Lock Screen access. Manual duration is selected only in the menu bar; the last choice persists across relaunches. Display and closed-lid options apply to manual and automatic sessions.
+If you add an agent under **Apps** instead, it counts whenever it's open, even when idle.
 
-Enable **Keep awake with lid closed** after moving the signed app to `/Applications`. macOS may request approval under **System Settings → General → Login Items & Extensions**. After approving Ceylon, return to its Settings. This option applies only during a keep-awake session. After starting one, keep the lid open while the menu says **Keep lid open**. The warning clears when the helper confirms protection. Ceylon retries a failed renewal automatically.
+APIs the plugin uses: [Cursor hooks](https://cursor.com/docs/hooks), [OpenCode plugins](https://opencode.ai/v2/docs/build/plugins/), [Pi extensions](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/extensions.md).
 
-With this option enabled, closing the lid sets the built-in display brightness to zero and holds a display-awake assertion, even if **Keep display on** is off. Ceylon does not request display sleep on lid closure, avoiding the lock triggered by display sleep. It also renews a user-activity assertion while closed to postpone the idle screen saver. The previous brightness returns and the closed-lid display/activity assertions are released when the lid opens, closed-lid mode is disabled, or the session ends. macOS sleeps on the lid-close event itself and doesn't repeat it, so when a closed-lid hold ends while the lid is still shut (the automatic match ends, a timer expires, or a power protection pauses keep-awake), Ceylon puts the Mac to sleep as closing the lid would have. Otherwise the display Ceylon kept awake would stay on and, with display sleep set to Never, the Mac would stay awake and unlocked indefinitely. Ceylon skips this when macOS reports that closing the lid wouldn’t cause sleep, such as clamshell mode with an external display. The log records each manual start and stop and every change in automatic matches, including the matching app or process, so you can see later why the Mac stayed awake. Connected external displays are not dimmed. Brightness control uses macOS’s dynamically loaded DisplayServices interface; an unavailable interface reports an error.
+### Custom agents
 
-Ordinary IOKit idle-sleep assertions cannot prevent lid-close sleep. The bundled root helper uses `/usr/bin/pmset -a disablesleep 1`, a system-wide override that also suppresses manual system sleep during the session. The helper saves the original `SleepDisabled` value before changing it, restores that value when stopped or disconnected, and expires a lease after 45 seconds without a renewal. A root-owned journal allows restoration after a helper crash or reboot. The helper runs only when needed: launchd starts it on demand (and once at boot to finish any restoration), and it exits after 30 idle seconds. After an app update, Ceylon compares the running helper’s code signature with the bundled one and restarts it so the new version takes over. The app also verifies that the helper is signed by the same team before talking to it. If Ceylon quits or crashes while the lid is closed, the saved brightness is restored at the next launch. It does not change display timers, hibernation, or password preferences. The helper accepts only the app identifier signed by its own Apple team. Unsigned and ad-hoc builds cannot use closed-lid mode.
+To support another agent, click **Add Custom Agent…** in the Agents group and write a short script that says whether it's working:
 
-Keep the Mac ventilated while running with the lid closed. Hardware, low battery, thermal limits, and managed-device restrictions may still stop work. Test lid-close behavior on the target hardware before relying on long unattended tasks.
+| Exit status | Meaning |
+| --- | --- |
+| `0` | Working: keep the Mac awake |
+| `1` | Idle |
+| Anything else | Error |
 
-## Keeping unlocked
+This example counts an agent as working while it's open and one of its session files changed in the last minute:
 
-Closed-lid mode keeps the display awake at zero brightness without changing password preferences. For ordinary display sleep, **Settings → General → Keep unlocked → Lock Screen Settings…** opens the macOS control. Set **Require password after screen saver begins or display is turned off** to **Never** to stay unlocked when the display turns off. This is a system-wide choice; macOS may restrict it on managed Macs or with certain iPhone Mirroring settings. Ceylon cannot unlock an already locked Mac and does not bypass password policy. Keeping apps running does not require leaving the session unlocked.
+```sh
+#!/bin/sh
+pgrep -xq my-agent || exit 1
+find ~/.my-agent/sessions -type f -mtime -60s | grep -q .
+```
+
+Press **Test** to run the script once before saving. The pencil beside an agent opens it for editing or deletion.
+
+- Ceylon runs each ticked script every 10 seconds, only while Auto Awake is on. A script has five seconds to finish; then it and anything it started are stopped.
+- Any language works. Set it on the first line, such as `#!/usr/bin/env python3`. Without one, `sh` is used.
+- Scripts start in your home folder. Their `PATH` covers the system folders, Homebrew, and `~/.local/bin`, but your shell profile isn't loaded.
+- After an error, a warning replaces the pencil; hover over it for the reason. A second error in a row counts as idle.
+
+Scripts run with your user account's permissions, so only add ones you trust.
+
+## Protection and session options
+
+These are in **Settings → Advanced**. All are optional, but turning on closed-lid mode also turns on Heat Protection.
+
+- **Heat Protection:** pauses when macOS reports serious or critical heat, and resumes once it cools.
+- **Pause at low battery:** pauses at 10%, 20% (default), or 30% when running on battery.
+- **Only keep awake on power adapter:** pauses on battery or UPS power, or when the power source can't be read.
+- **End manual sessions when Mac sleeps:** a manual session won't resume after waking. Auto Awake rules stay on.
+- **When countdown ends:** **Go to sleep** (default) lets the Mac sleep on its normal schedule. **Set to Auto** switches to Auto Awake, staying awake until the first successful check, or ten seconds at most.
+- **Show remaining time:** shows the time left in a timed session beside the cup. You can also switch it from the **More** menu.
+
+Pauses apply to both manual sessions and Auto Awake. Timers keep running during a pause, and the menu tells you why Ceylon is paused.
+
+## Keeping awake with the lid closed
+
+1. Move the signed app to `/Applications`. Unsigned and ad-hoc builds can't use this feature.
+2. Turn on **Settings → General → Keep awake with lid closed**.
+3. If macOS asks, approve Ceylon in **System Settings → General → Login Items & Extensions**.
+4. Start a session and wait a second or two. If the menu shows **Keep lid open**, lid protection isn't ready, so wait for that to disappear before closing the lid.
+
+> [!WARNING]
+> Keep the Mac ventilated. Heat, low battery, hardware limits, or management policies can still stop your work, so test this on your Mac before relying on it.
+
+**Built-in display only:** closing the lid turns the brightness down to zero but keeps the display awake, so the Mac doesn't lock. Brightness returns when you open the lid. If Ceylon quits unexpectedly, it's restored at the next launch.
+
+**External display connected:** Ceylon follows **Keep display on** and never dims external displays.
+
+**When the session ends with the lid shut:** Ceylon puts the Mac to sleep after two seconds of stable readings. It doesn't if an external display is connected on adapter power, if a reading is unknown or changes, or if macOS says closing the lid wouldn't cause sleep.
+
+### How it works
+
+Normal keep-awake requests can't stop lid-close sleep, so a root helper runs `pmset -a disablesleep 1`. This also blocks manual sleep during the session.
+
+The helper saves your original setting and restores it when the session ends, the app disconnects, or 45 seconds pass without a renewal. It can also recover after a crash or reboot. It starts on demand and at boot, quits after 30 idle seconds, and accepts only the Ceylon app signed by the same team. Display timers, hibernation, and password settings aren't changed.
+
+## Staying unlocked
+
+To stay unlocked when the display turns off, open **Settings → General → Lock Screen Settings…** and set **Require password after screen saver begins or display is turned off** to **Never**. This affects the whole Mac, and may be restricted on managed Macs or by some iPhone Mirroring settings.
+
+Your apps keep running even if the Mac locks. Ceylon can't unlock a Mac or bypass its password policy.
 
 ## Uninstall
 
-Open **Settings → Advanced → Remove Ceylon’s Components…**. It ends keep-awake sessions, unregisters the closed-lid helper and login item, and removes agent adapters; then quit Ceylon and move it to the Trash. If an interrupted uninstall leaves sleep disabled, `sudo pmset -a disablesleep 0` restores normal system sleep (unless you intentionally had sleep disabled before Ceylon).
+1. Click **Settings → Advanced → Remove Ceylon’s Components…**. This ends sessions and removes the helper, login item, and plugin.
+2. Quit Ceylon and move it to the Trash.
+
+If an interrupted uninstall leaves sleep disabled, run `sudo pmset -a disablesleep 0`. Skip this if you had disabled sleep yourself.
 
 ## Privacy
 
-Ceylon has no network features, analytics, or accounts. To detect agents and commands it reads local process names, executable paths, and interpreter arguments (never environment variables), plus lifecycle fields from local Codex and Claude Code session logs. Prompt and tool contents are not stored. Everything stays on the Mac.
+Ceylon has no network features, analytics, or accounts. It reads process names, paths, and interpreter arguments (never environment variables), plus activity details from Codex and Claude Code logs. Prompts and tool contents aren't stored, and Ceylon sends nothing off your Mac. Custom agent scripts can do whatever you write in them.
+
+## Troubleshooting
+
+The log shows when sessions started and ended, and which app or process kept the Mac awake. It's in English in every language, apart from errors worded by macOS:
+
+```sh
+log show --last 1h --predicate 'subsystem BEGINSWITH "com.hwxnnn.ceylon"'
+```
+
+To see what's keeping the Mac awake now, run `pmset -g assertions`.
 
 ## Release
 
-Release builds are distributed outside the Mac App Store with Developer ID signing and notarization. Store notarization credentials once with `xcrun notarytool store-credentials ceylon-notary --apple-id <apple-id> --team-id 867PL24QLQ`, set `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in `project.yml`, then run `Tools/release.sh`. It archives, exports with Developer ID, checks the hardened runtime, timestamps, the helper identifier, and the absence of debugging entitlements, notarizes and staples the app, and produces a notarized `dist/Ceylon-<version>.dmg`. `SKIP_NOTARIZATION=1 Tools/release.sh` performs the signing checks without submitting. Test downloads on a Mac with Gatekeeper enabled. Release builds offer to move themselves to Applications when opened elsewhere.
+Ceylon is distributed outside the Mac App Store, signed with Developer ID and notarized.
 
-Diagnostics use unified logging: `log show --last 1h --predicate 'subsystem BEGINSWITH "com.hwxnnn.ceylon"'`.
+1. Save your notarization credentials once:
 
-## Verification
+   ```sh
+   xcrun notarytool store-credentials ceylon-notary --apple-id <apple-id> --team-id 867PL24QLQ
+   ```
 
-`swift test` exercises lifecycle signal expiry, live-process ownership, PID reuse, adapter installation, hook merging, closed-lid display policy and brightness restoration, helper recovery, duration calculation, rule matching, native/npm agent entry points, desktop/CLI separation, argument parsing, preference persistence, duration changes, Auto reactivation, grace periods, and live process appearance/disappearance. These tests do not change host power settings or brightness. Check `pmset -g assertions` during a session to see Ceylon’s IOKit assertions. Physical lid behavior and the system approval flow require manual verification on a MacBook.
+2. Set `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in `project.yml`.
+3. Run `Tools/release.sh`. It builds, signs, checks, and notarizes `dist/Ceylon-<version>.dmg`.
+4. Test the download on a Mac with Gatekeeper on.
 
-Run `node --experimental-vm-modules Tools/VerifyAgentIntegrations.mjs` to exercise the shipped OpenCode V1/V2 and Pi adapters in isolated runtimes without starting agent requests or changing agent configuration.
+To check signing without notarizing, run `SKIP_NOTARIZATION=1 Tools/release.sh`.
 
-For live assertion creation and release checks:
+## Tests
+
+| Command or file | What it checks |
+| --- | --- |
+| `swift test` | Core logic, including running custom agent scripts. Doesn't change power settings or brightness. |
+| `Tools/verify-reliability.sh --simulated` | Countdown handoffs, stalled scans, custom agents, lid and dock changes, unnecessary menu bar redraws, and helper cleanup. Without `--simulated`, it also checks real keep-awake requests. Never puts the Mac to sleep. |
+| `node --experimental-vm-modules Tools/VerifyAgentIntegrations.mjs` | The OpenCode and Pi parts of the plugin, without contacting an agent. |
+| `Tools/VerifyPowerAssertions.swift` | Creating and releasing real keep-awake requests (command below). |
+| `Tools/VerifyAutomation.swift` | Auto Awake from detection to power request. Needs Codex running. |
+| `Tools/VerifyHeatProtection.swift` | Pausing and resuming with simulated heat. |
+| `Tools/VerifyAdvancedSettings.swift` | Battery, adapter, and sleep options with simulated events. |
+| `Tools/RenderSettings.swift`, `Tools/RenderMenu.swift` | Light and dark captures of Settings and the menu. |
 
 ```sh
-swiftc -parse-as-library Ceylon/PowerAssertions.swift Sources/CeylonCore/ClosedLidDisplay.swift Tools/VerifyPowerAssertions.swift -o /tmp/CeylonVerifyPower
+swiftc -parse-as-library Ceylon/PowerAssertions.swift Sources/CeylonCore/ClosedLidDisplay.swift Sources/CeylonCore/PowerProtection.swift Tools/VerifyPowerAssertions.swift -o /tmp/CeylonVerifyPower
 /tmp/CeylonVerifyPower
 ```
 
-`Tools/RenderSettings.swift` isolates defaults, disables automatic monitoring, captures native windows for all panes in light/dark with empty/populated rules and thermal/battery/adapter pauses, and tests toolbar navigation and pane sizing. `Tools/RenderMenu.swift` captures idle, indefinite, timed, matching Auto, waiting Auto, cooling, battery, adapter, and error panel states in light/dark using isolated preferences; active fixtures briefly hold only an idle-sleep assertion. `Tools/VerifyAutomation.swift` checks real model-to-monitor-to-IOKit behavior with isolated preferences, the running Codex app, and a short-lived local process fixture; it never sends an agent request. `Tools/VerifyHeatProtection.swift` simulates thermal notifications without heating the Mac and checks real system/display assertion release and recovery, Auto and timed sessions, unchanged deadlines, cancellation during a pause, hot startup, and saved preferences. `Tools/VerifyAdvancedSettings.swift` simulates battery, power-adapter, and sleep events with isolated preferences, checks real assertion release and recovery, verifies original deadlines and Auto behavior, and measures native menu bar countdown visibility. It does not sleep the Mac, change host power settings, or alter the actual battery state.
+Closing a real lid and approving the helper must be tested by hand on a MacBook.
 
-References: [SwiftUI Settings](https://developer.apple.com/documentation/swiftui/settings), [SMAppService helpers](https://developer.apple.com/documentation/servicemanagement/updating-helper-executables-from-earlier-versions-of-macos), [macOS password after display sleep](https://support.apple.com/guide/mac-help/mchlp2270/mac).
+Apple references: [SwiftUI Settings](https://developer.apple.com/documentation/swiftui/settings), [SMAppService helpers](https://developer.apple.com/documentation/servicemanagement/updating-helper-executables-from-earlier-versions-of-macos), [password after display sleep](https://support.apple.com/guide/mac-help/mchlp2270/mac).

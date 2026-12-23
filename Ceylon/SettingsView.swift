@@ -7,6 +7,7 @@ struct SettingsView: View {
     @State private var confirmingRemoval = false
     @State private var removalFinished = false
     @State private var isRemoving = false
+    @State private var confirmingRelaunch = false
 
     init(model: AwakeModel, selectedTab: SettingsTab = .general) {
         self.model = model
@@ -67,7 +68,7 @@ struct SettingsView: View {
                 Text("Battery:")
                 VStack(alignment: .leading, spacing: 12) {
                     Toggle("Pause at low battery", isOn: $model.lowBatteryProtectionEnabled)
-                        .help("Pauses manual and automatic keep-awake at or below the selected battery level while unplugged. Sessions resume on power or above the limit; session timers continue while paused.")
+                        .help("Pauses manual sessions and Auto Awake at or below the selected battery level while unplugged. Sessions resume on power or above the limit; session timers continue while paused.")
                     HStack(spacing: 8) {
                         Text("Pause at:")
                         Picker("Low battery limit", selection: $model.lowBatteryThreshold) {
@@ -81,7 +82,7 @@ struct SettingsView: View {
                     .padding(.leading, 18)
                     .disabled(!model.lowBatteryProtectionEnabled)
                     Toggle("Only keep awake on power adapter", isOn: $model.powerAdapterOnly)
-                        .help("Pauses manual and automatic keep-awake on battery or UPS power. Sessions resume when a power adapter is connected; session timers continue while paused.")
+                        .help("Pauses manual sessions and Auto Awake on battery or UPS power. Sessions resume when a power adapter is connected; session timers continue while paused.")
                     if let reason = model.pauseReason, reason != .heatProtection {
                         Text(reason.automationStatus)
                             .foregroundStyle(.secondary)
@@ -92,7 +93,7 @@ struct SettingsView: View {
                 Text("Sessions:")
                 VStack(alignment: .leading, spacing: 12) {
                     Toggle("End manual sessions when Mac sleeps", isOn: $model.endSessionOnSleep)
-                        .help("Ends the manual session when the Mac goes to sleep, so it won’t resume after waking. Automatic rules remain enabled. Closing the lid won’t end a session if closed-lid mode prevents sleep.")
+                        .help("Ends the manual session when the Mac goes to sleep, so it won’t resume after waking. Auto Awake rules remain enabled. Closing the lid won’t end a session if closed-lid mode prevents sleep.")
                     HStack(spacing: 8) {
                         Text("When countdown ends:")
                         Picker("When countdown ends", selection: $model.countdownEndAction) {
@@ -103,19 +104,52 @@ struct SettingsView: View {
                         .labelsHidden()
                         .fixedSize()
                     }
-                    .help("Set to Auto checks for matching rules before releasing the hold. Go to sleep ends the session and lets the Mac sleep normally.")
+                    .help("Set to Auto switches a finished timed session to Auto Awake, which keeps the Mac awake while a rule matches. Go to sleep ends the session so the Mac sleeps normally.")
                 }
             }
             GridRow(alignment: .firstTextBaseline) {
                 Text("Menu bar:")
-                Toggle("Show session countdown", isOn: $model.showMenuBarCountdown)
-                    .help("Shows the remaining time next to the cup during a timed manual session. Hidden for indefinite, automatic, and paused sessions.")
+                Toggle("Show remaining time", isOn: $model.showMenuBarCountdown)
+                    .help("Shows the remaining time next to the cup during a timed manual session. Hidden for indefinite, Auto Awake, and paused sessions.")
+            }
+            GridRow(alignment: .firstTextBaseline) {
+                Text("Language:")
+                Picker("Language", selection: Binding(
+                    get: { model.language },
+                    set: { language in
+                        model.language = language
+                        confirmingRelaunch = model.languageNeedsRelaunch
+                    }
+                )) {
+                    ForEach(AppLanguage.allCases) { language in
+                        Text(verbatim: language.title).tag(language)
+                    }
+                }
+                .labelsHidden()
+                .fixedSize()
+                .confirmationDialog("Reopen Ceylon to change the language?", isPresented: $confirmingRelaunch) {
+                    Button("Reopen Now") {
+                        do { try Relaunch.quitAndOpen() } catch { model.errorMessage = error.localizedDescription }
+                    }
+                    Button("Later", role: .cancel) {}
+                } message: {
+                    if model.hasActiveSession {
+                        Text("Reopening ends the current session. If you choose Later, the language changes the next time Ceylon opens.")
+                    } else {
+                        Text("If you choose Later, the language changes the next time Ceylon opens.")
+                    }
+                }
             }
             GridRow(alignment: .firstTextBaseline) {
                 Text("Uninstall:")
-                Button("Remove Ceylon’s Components…") { confirmingRemoval = true }
-                    .disabled(isRemoving)
-                    .help("Ends keep-awake sessions and removes the closed-lid helper, agent adapters, and login item, so Ceylon can be moved to the Trash.")
+                HStack(spacing: 8) {
+                    Button("Uninstall Agent Plugin") { model.removePlugin() }
+                        .disabled(isRemoving || !model.isPluginInstalled)
+                        .help("Turns off agent detection and removes only what the plugin added to your agents.")
+                    Button("Remove Ceylon’s Components…") { confirmingRemoval = true }
+                        .disabled(isRemoving)
+                    .help("Ends keep-awake sessions and removes the agent plugin and Ceylon’s entries in Login Items & Extensions, so Ceylon can be moved to the Trash.")
+                }
             }
         }
         .toggleStyle(.checkbox)
@@ -130,7 +164,7 @@ struct SettingsView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Keep-awake sessions end, and the closed-lid helper, agent adapters, and login item are removed.")
+            Text("Keep-awake sessions end, and the agent plugin and Ceylon’s entries in Login Items & Extensions are removed.")
         }
         .alert("Ceylon’s components were removed", isPresented: $removalFinished) {
             Button("Quit Ceylon") { NSApp.terminate(nil) }
@@ -158,13 +192,17 @@ struct SettingsView: View {
                         get: { model.closedLidEnabled },
                         set: { model.setClosedLid($0) }
                     ))
-                    .help("Keeps the Mac and display awake with built-in brightness at zero while the lid is closed. Brightness returns when opened. Turns on Heat Protection. Requires Ceylon in Applications and helper approval.")
+                    .help("Keeps the Mac awake with the lid shut. Without an external display, the built-in screen dims to zero. With one connected, Keep display on controls display sleep. Turns on Heat Protection. Ceylon must be in Applications and allowed in System Settings.")
 
                     if model.helperStatus == .requiresApproval ||
                         (model.closedLidEnabled && model.helperStatus != .enabled) {
-                        Button("Allow Helper in System Settings…") { model.openHelperApproval() }
+                        Button("Allow Ceylon in System Settings…") { model.openHelperApproval() }
                     }
                 }
+            }
+            GridRow(alignment: .firstTextBaseline) {
+                Text("Timer buttons:")
+                TimerChoicesEditor(model: model)
             }
             GridRow(alignment: .firstTextBaseline) {
                 Text("Keep unlocked:")
@@ -174,6 +212,54 @@ struct SettingsView: View {
         }
         .toggleStyle(.checkbox)
         .frame(maxWidth: .infinity, alignment: .center)
+    }
+}
+
+/// Four fields for the times in the menu. Each is saved on Return or when it loses focus, and goes back if it can't be used.
+private struct TimerChoicesEditor: View {
+    @ObservedObject var model: AwakeModel
+    @State private var texts: [String] = []
+    @State private var problem: String?
+    @FocusState private var focused: Int?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                ForEach(model.timerChoices.indices, id: \.self) { index in
+                    TextField("Time \(index + 1)", text: Binding(
+                        get: { texts.indices.contains(index) ? texts[index] : model.timerChoices[index].fieldText },
+                        set: { if texts.indices.contains(index) { texts[index] = $0 } }
+                    ))
+                    .textFieldStyle(.roundedBorder)
+                    .labelsHidden()
+                    .multilineTextAlignment(.center)
+                    .frame(width: 78)
+                    .focused($focused, equals: index)
+                    .onSubmit { save(index) }
+                }
+            }
+            .help("The times in the menu. Enter minutes, or a time such as 1h 30m, up to 24 hours. A running countdown isn’t changed.")
+            if let problem {
+                Text(problem)
+                    .foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .onAppear(perform: showSaved)
+        .onChange(of: focused) { old, _ in if let old { save(old) } }
+        .onDisappear { if let focused { save(focused) } }
+    }
+
+    private func showSaved() { texts = model.timerChoices.map(\.fieldText) }
+
+    private func save(_ index: Int) {
+        guard texts.indices.contains(index), texts[index] != model.timerChoices[index].fieldText else { return }
+        if let choice = SessionDuration(text: texts[index]), choice.isTimed {
+            problem = model.setTimerChoice(choice, at: index) ? nil : String(localized: "Another button already has that time.")
+        } else {
+            problem = String(localized: "Enter a time from 1 minute to 24 hours, such as 45 or 1h 30m.")
+        }
+        showSaved()
     }
 }
 

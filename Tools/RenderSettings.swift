@@ -34,7 +34,7 @@ struct RenderSettings {
             for fixture in ["empty", "populated", "disabled", "battery", "adapter"] {
                 let populated = fixture != "empty"
                 let categoriesEnabled = fixture != "disabled"
-                let suite = "com.ceylon.SettingsPreview.\(UUID().uuidString)"
+                let suite = FileManager.default.temporaryDirectory.path + "/com.ceylon.SettingsPreview.\(UUID().uuidString)"
                 guard let defaults = UserDefaults(suiteName: suite) else {
                     throw failure("Couldn’t create isolated preferences.")
                 }
@@ -50,6 +50,9 @@ struct RenderSettings {
                         ApplicationRule(name: "Safari", bundleIdentifier: "com.apple.Safari", path: "/Applications/Safari.app", isEnabled: false)
                     ]
                     automation.commands = [CommandRule(command: "wget"), CommandRule(command: "/usr/local/bin/a-very-long-command-name-for-layout-verification", isEnabled: false)]
+                    automation.disabledAgents = [.cursor]
+                    automation.customAgents = [CustomAgentRule(name: "Aider", script: CustomAgentScript.template),
+                                               CustomAgentRule(name: "A custom agent with a very long name", script: "exit 1", isEnabled: false)]
                 }
                 // Seed only this suite before initialization; never start a session or monitor.
                 defaults.setPersistentDomain([
@@ -61,9 +64,15 @@ struct RenderSettings {
                     "endSessionOnSleep": populated,
                     "showMenuBarCountdown": populated,
                     "closedLidEnabled": false,
+                    "agentAdaptersApproved": fixture != "adapter", // Also shows Agents without the plugin.
                     "keepDisplayOn": false
                 ], forName: suite)
-                let model = AwakeModel(defaults: defaults, monitorAutomatically: false,
+                let installed: Set<AgentProduct> = switch fixture {
+                case "empty": []
+                case "battery": [.codex, .claudeCode, .openCode, .antigravity, .pi]
+                default: Set(AgentProduct.allCases)
+                }
+                let model = AwakeModel(defaults: defaults, monitorAutomatically: false, installedAgents: { installed },
                                        thermalStateProvider: { populated && !categoriesEnabled ? .serious : .nominal },
                                        powerSourceProvider: {
                     PowerSourceState(source: fixture == "battery" || fixture == "adapter" ? .battery : .powerAdapter,
@@ -105,8 +114,22 @@ struct RenderSettings {
                     captures += 1
                 }
             }
+
+            for agent in [nil, CustomAgentRule(name: "Aider", script: "#!/bin/sh\npgrep -xq aider")] {
+                let view = NSHostingView(rootView: CustomAgentEditor(agent: agent, onSave: { _ in }).environment(\.colorScheme, scheme))
+                view.appearance = NSAppearance(named: appearance)
+                let window = NSWindow(contentRect: NSRect(origin: .zero, size: view.fittingSize),
+                                      styleMask: [.titled], backing: .buffered, defer: false)
+                window.isReleasedWhenClosed = false
+                window.appearance = NSAppearance(named: appearance)
+                window.contentView = view
+                RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+                try capture(window, to: directory.appendingPathComponent("ceylon-agent-\(agent == nil ? "new" : "edit")-\(name).png"))
+                window.close()
+                captures += 1
+            }
         }
-        try require(captures == 30, "Unexpected capture count: \(captures).")
+        try require(captures == 34, "Unexpected capture count: \(captures).")
         print("Rendered \(captures) PNGs to \(directory.path); all three toolbar destinations and \(transitions) directed transitions passed in light/dark with empty/populated/thermal/battery/adapter fixtures. Native selection and pane sizes passed.")
     }
 

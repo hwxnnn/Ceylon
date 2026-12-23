@@ -1,7 +1,15 @@
 import Foundation
 import IOKit.pwr_mgt
 
-final class PowerAssertions {
+protocol PowerAsserting: AnyObject {
+    func preventIdleSystemSleep() throws
+    func updateDisplay(keepOn: Bool) throws
+    func updateUserActivity(keepActive: Bool) throws
+    func stop()
+    func sleepSystem() throws
+}
+
+final class PowerAssertions: PowerAsserting {
     private var system: IOPMAssertionID = 0
     private var display: IOPMAssertionID = 0
     private var userActivity: IOPMAssertionID = 0
@@ -31,7 +39,7 @@ final class PowerAssertions {
                                                         kIOPMUserActiveLocal, &userActivity)
             guard result == kIOReturnSuccess else {
                 throw NSError(domain: "Ceylon.Power", code: Int(result), userInfo: [
-                    NSLocalizedDescriptionKey: "macOS couldn’t keep the closed-lid session active. Try again."
+                    NSLocalizedDescriptionKey: String(localized: "macOS couldn’t keep the closed-lid session active. Try again.")
                 ])
             }
         } else if userActivity != 0 {
@@ -47,7 +55,7 @@ final class PowerAssertions {
     }
 
     /// Asks macOS to sleep now, as closing the lid would. The console user may request this.
-    static func sleepSystem() throws {
+    func sleepSystem() throws {
         let port = IOPMFindPowerManagement(kIOMainPortDefault)
         guard port != 0 else { throw sleepFailure(kIOReturnNotFound) }
         defer { IOServiceClose(port) }
@@ -55,9 +63,9 @@ final class PowerAssertions {
         guard result == kIOReturnSuccess else { throw sleepFailure(result) }
     }
 
-    private static func sleepFailure(_ code: IOReturn) -> Error {
+    private func sleepFailure(_ code: IOReturn) -> Error {
         NSError(domain: "Ceylon.Power", code: Int(code), userInfo: [
-            NSLocalizedDescriptionKey: "Keep-awake ended with the lid closed, but macOS didn’t go to sleep."
+            NSLocalizedDescriptionKey: String(localized: "Keep-awake ended with the lid closed, but macOS didn’t go to sleep.")
         ])
     }
 
@@ -68,7 +76,7 @@ final class PowerAssertions {
                                                reason as CFString, &assertion)
         guard result == kIOReturnSuccess else {
             throw NSError(domain: "Ceylon.Power", code: Int(result), userInfo: [
-                NSLocalizedDescriptionKey: "macOS couldn’t start the keep-awake session. Try again."
+                NSLocalizedDescriptionKey: String(localized: "macOS couldn’t start the keep-awake session. Try again.")
             ])
         }
         return assertion

@@ -21,38 +21,32 @@ enum KeepAwakePauseReason {
 
     var title: String {
         switch self {
-        case .heatProtection: "Cooling down"
-        case .lowBattery: "Low battery"
-        case .powerAdapterRequired: "Power required"
+        case .heatProtection: String(localized: "Too hot.")
+        case .lowBattery: String(localized: "Low battery")
+        case .powerAdapterRequired: String(localized: "Power required")
         }
     }
 
-    func detail(hasActiveSession: Bool) -> String {
-        guard hasActiveSession else {
-            switch self {
-            case .heatProtection: return "Cool down before starting"
-            case .lowBattery, .powerAdapterRequired: return "Connect power to start"
-            }
-        }
-        return switch self {
-        case .heatProtection: "Keep-awake paused"
-        case .lowBattery, .powerAdapterRequired: "Connect power to resume"
+    var detail: String {
+        switch self {
+        case .heatProtection: String(localized: "Paused")
+        case .lowBattery, .powerAdapterRequired: String(localized: "Connect power to keep awake")
         }
     }
 
     var automationStatus: String {
         switch self {
-        case .heatProtection: "Paused by Heat Protection"
-        case .lowBattery: "Paused for low battery"
-        case .powerAdapterRequired: "Waiting for power adapter"
+        case .heatProtection: String(localized: "Paused by Heat Protection")
+        case .lowBattery: String(localized: "Paused for low battery")
+        case .powerAdapterRequired: String(localized: "Waiting for power adapter")
         }
     }
 
     var startHelp: String {
         switch self {
-        case .heatProtection: "Your Mac needs to cool before starting a session."
-        case .lowBattery: "Connect a power adapter or change the battery limit in Advanced settings."
-        case .powerAdapterRequired: "Connect a power adapter or turn off power-adapter-only operation in Advanced settings."
+        case .heatProtection: String(localized: "Your Mac needs to cool before starting a session.")
+        case .lowBattery: String(localized: "Connect a power adapter or change the battery limit in Advanced settings.")
+        case .powerAdapterRequired: String(localized: "Connect a power adapter or turn off power-adapter-only operation in Advanced settings.")
         }
     }
 }

@@ -3,7 +3,8 @@ import SwiftUI
 @main
 enum CeylonLauncher {
     static func main() {
-        if CommandLine.arguments.contains("--ceylon-cursor-hook") { CursorHook.run() }
+        if CommandLine.arguments.contains("--ceylon-cursor-hook") { AgentHook.run(.cursor) }
+        else if CommandLine.arguments.contains("--ceylon-antigravity-hook") { AgentHook.run(.antigravity) }
         else { CeylonApp.main() }
     }
 }

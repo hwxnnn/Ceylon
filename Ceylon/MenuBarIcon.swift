@@ -74,7 +74,13 @@ enum MenuBarIcon {
         } else {
             artwork = rendered
         }
-        let image = NSImage(cgImage: artwork, size: NSSize(width: 24, height: 16.2))
+        // The artwork is far larger than the menu bar and is redrawn often, so scale it once to three times its displayed size.
+        let size = NSSize(width: 24, height: 16.2)
+        let small = CGContext(data: nil, width: 72, height: 49, bitsPerComponent: 8, bytesPerRow: 0,
+                              space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        small?.interpolationQuality = .high
+        small?.draw(artwork, in: CGRect(x: 0, y: 0, width: 72, height: 49))
+        let image = NSImage(cgImage: small?.makeImage() ?? artwork, size: size)
         image.isTemplate = true
         return image
     }

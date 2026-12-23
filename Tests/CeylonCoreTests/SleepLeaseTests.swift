@@ -106,6 +106,43 @@ final class SleepLeaseTests: XCTestCase {
         XCTAssertEqual(SessionDuration.fifteenMinutes.deadline(from: now), now.addingTimeInterval(900))
         XCTAssertEqual(SessionDuration.twoHours.deadline(from: now), now.addingTimeInterval(7200))
     }
+
+    func testCountdownsTickTogetherOnTheDeadline() {
+        let deadline = now.addingTimeInterval(900)
+        XCTAssertEqual(SessionDuration.countdown(to: deadline, at: now), "15:00")
+        for offset in [0.0, 0.25, 0.999, 1, 59.5, 899.4] {
+            let time = now.addingTimeInterval(offset)
+            let tick = SessionDuration.lastTick(before: deadline, at: time)
+            XCTAssertLessThanOrEqual(tick, time)
+            XCTAssertGreaterThan(tick.addingTimeInterval(1), time)
+            XCTAssertEqual(SessionDuration.countdown(to: deadline, at: tick), SessionDuration.countdown(to: deadline, at: time))
+            XCTAssertNotEqual(SessionDuration.countdown(to: deadline, at: tick.addingTimeInterval(1)), SessionDuration.countdown(to: deadline, at: time))
+        }
+        XCTAssertEqual(SessionDuration.countdown(to: deadline, at: deadline.addingTimeInterval(5)), "0:00")
+    }
+
+    func testTypedTimes() {
+        for (text, minutes) in [("45", 45), (" 90 ", 90), ("1h", 60), ("1h 30m", 90), ("1H30M", 90), ("1.5 hours", 90), ("1:30", 90), ("20 min", 20),
+                                ("1시간 30분", 90), ("25분", 25), ("24h", 1440), ("1", 1)] {
+            XCTAssertEqual(SessionDuration(text: text)?.rawValue, minutes * 60, text)
+        }
+        for text in ["", "0", "0h", "-5", "soon", "24h 1m", "1441", "1:75", "5s", "1h 30"] { XCTAssertNil(SessionDuration(text: text), text) }
+        for minutes in [1, 15, 45, 60, 90, 125, 1440] {
+            let duration = SessionDuration(minutes: minutes)!
+            XCTAssertEqual(SessionDuration(text: duration.fieldText), duration, "\(duration.fieldText) can't be typed back in.")
+        }
+        XCTAssertNil(SessionDuration(rawValue: 61))
+        XCTAssertEqual(SessionDuration(rawValue: -1), .automatic)
+    }
+
+    func testAutoAwakeNameAndCountdownEndActions() {
+        XCTAssertEqual(SessionDuration.automatic.title, "Auto Awake")
+        XCTAssertNil(SessionDuration.automatic.deadline(from: now))
+        XCTAssertEqual(CountdownEndAction.allCases.map(\.title), ["Set to Auto", "Go to sleep"])
+        // Saved choices must survive relaunches.
+        XCTAssertEqual(CountdownEndAction(rawValue: "setToAuto"), .setToAuto)
+        XCTAssertEqual(CountdownEndAction(rawValue: "sleep"), .sleep)
+    }
 }
 
 private enum TestFailure: Error { case expected }
