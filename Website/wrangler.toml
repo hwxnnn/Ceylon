@@ -1,0 +1,12 @@
+name = "ceylon"
+main = "worker.js"
+account_id = "63d08a1615232ac7c6f84d50a651fb7a"
+compatibility_date = "2026-12-23"
+workers_dev = false
+preview_urls = false
+routes = [{ pattern = "ceylon.hwxnnn.com", custom_domain = true }]
+
+[[rules]]
+type = "Text"
+globs = ["**/*.sh"]
+fallthrough = false

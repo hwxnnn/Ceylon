@@ -4,7 +4,16 @@
 
 <h1 align="center">Ceylon</h1>
 
-<p align="center">Keep your Mac awake when it's working.</p>
+<p align="center">No more nap time for your Mac.</p>
+
+## Quick Install
+
+Paste this into Terminal to install or update Ceylon:
+
+```sh
+curl -fsSL https://ceylon.hwxnnn.com/install.sh | sh
+```
+
 
 ## Features
 
