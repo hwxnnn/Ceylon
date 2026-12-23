@@ -155,7 +155,7 @@ To see what's keeping the Mac awake now, run `pmset -g assertions`.
 
 ## Release
 
-Ceylon is distributed outside the Mac App Store, signed with Developer ID and notarized.
+Ceylon is distributed outside the Mac App Store, signed with Developer ID. Version 1.0 is a zip that isn't notarized. The steps below make a notarized disk image.
 
 1. Save your notarization credentials once:
 
