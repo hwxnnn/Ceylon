@@ -1,8 +1,6 @@
-<p align="center">
-  <img src="assets/ceylon-icon.png" width="128" height="128" alt="Ceylon app icon">
-</p>
-
-<h1 align="center">Ceylon</h1>
+<h1 align="center">
+  <img src="assets/ceylon-wordmark.png" width="480" alt="Ceylon">
+</h1>
 
 <p align="center">No more nap time for your Mac.</p>
 
@@ -18,11 +16,11 @@ curl -fsSL https://ceylon.hwxnnn.com/install.sh | sh
 ## Features
 
 - **Timed sessions:** Keep awake for a certain period.
-- **Auto mode:** Keep awake while chosen apps, commands, or agents are running.
+- **Auto Mode:** Keep awake while chosen apps, commands, or agents are running.
 - **Lid detection:** Turns off backlight when lid is closed while keeping your Mac fully awake.
 - **Device protection:** Detects power loss, low battery, high heat and lets the Mac sleep.
 
-Auto mode supports Codex, Claude Code, Cursor, OpenCode, Antigravity, and Pi. You can turn each one off, or add your own agent with a short script.
+Auto Mode supports Codex, Claude Code, Cursor, Antigravity, OpenCode, Pi, OpenClaw, and Hermes Agent. You can turn each one off, or add your own agent with a short script.
 
 ## Build
 
