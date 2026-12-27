@@ -6,7 +6,7 @@ enum SettingsTab: String, CaseIterable {
     var title: String {
         switch self {
         case .general: String(localized: "General")
-        case .smart: String(localized: "Auto Awake")
+        case .smart: String(localized: "Auto Mode")
         case .advanced: String(localized: "Advanced")
         }
     }
@@ -23,7 +23,7 @@ enum SettingsTab: String, CaseIterable {
         switch self {
         case .general: 276
         case .smart: 676
-        case .advanced: 406
+        case .advanced: 486
         }
     }
 }

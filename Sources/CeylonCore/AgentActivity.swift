@@ -64,14 +64,19 @@ final class AgentActivityDetector: @unchecked Sendable {
     /// Neither agent logs an approval prompt, so a log quiet for this long needs other evidence of work.
     static let quietLimit: TimeInterval = 300
     private var cache: [String: Entry] = [:]
+    /// Hermes can be too busy to answer in time, so its last answer stands for a few seconds.
+    private var hermesAnswer: (working: Bool, date: Date)?
     private let cacheLock = NSLock()
     private let claudeProjects: URL
     /// Claude Code keeps a status file here for each running process.
     private let claudeSessions: URL
+    private let hermes: HermesGateway
 
-    init(claudeProjects: URL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude/projects")) {
+    init(claudeProjects: URL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude/projects"),
+         hermes: HermesGateway = HermesGateway()) {
         self.claudeProjects = claudeProjects
         claudeSessions = claudeProjects.deletingLastPathComponent().appendingPathComponent("sessions")
+        self.hermes = hermes
     }
 
     /// Session logs are read only for the requested products.
@@ -79,6 +84,7 @@ final class AgentActivityDetector: @unchecked Sendable {
                       products: Set<AgentProduct> = Set(AgentProduct.allCases)) -> Set<CodingAgent> {
         var active = AgentSignalStore().activeAgents(processes: processes, applications: applications)
             .filter { products.contains($0.product) }
+        if products.contains(.hermes), isHermesWorking() { active.insert(.hermes) }
         let parents = Dictionary(processes.map { ($0.id, $0.parentID) }, uniquingKeysWith: { first, _ in first })
         let desktopPIDs = Set(applications.filter {
             CodingAgent.codexDesktop.bundleIdentifiers.union(CodingAgent.claudeDesktop.bundleIdentifiers).contains($0.bundleIdentifier)
@@ -114,6 +120,14 @@ final class AgentActivityDetector: @unchecked Sendable {
         }
         cacheLock.withLock { cache = cache.filter { visitedFiles.contains($0.key) } }
         return active
+    }
+
+    private func isHermesWorking() -> Bool {
+        let answer = hermes.isWorking()
+        return cacheLock.withLock {
+            if let answer { hermesAnswer = (answer, Date()) }
+            return hermesAnswer.map { $0.working && (0..<10).contains(Date().timeIntervalSince($0.date)) } ?? false
+        }
     }
 
     func isWorking(_ url: URL, codex: Bool) -> Bool {

@@ -5,7 +5,9 @@ import ServiceManagement
 @MainActor
 final class AwakeModel: ObservableObject {
     @Published private(set) var isAwake = false
+    /// Calendar projection for the menu. Only the continuous deadline controls expiry.
     @Published private(set) var deadline: Date?
+    var countdownEnd: ContinuousClock.Instant? { session.manualDeadline }
     @Published var errorMessage: String? {
         didSet { if let errorMessage { Log.app.error("\(Log.english(errorMessage), privacy: .public)") } }
     }
@@ -41,6 +43,17 @@ final class AwakeModel: ObservableObject {
     }
     /// Agent detection is off without the plugin, including agents it changes nothing for, such as Codex.
     var isPluginInstalled: Bool { isPluginApproved && (pluginTools.isEmpty || !installedPluginTools.isEmpty) }
+    /// Consent is revoked immediately, even when a damaged configuration needs another cleanup attempt.
+    var canRemovePlugin: Bool { isPluginApproved || hasPluginRemnants }
+    @Published private var hasPluginRemnants = false
+    /// Warn about the policy without suppressing live signals if OpenClaw's settings change externally.
+    @Published private(set) var openClawPolicyBlocked = false
+    private var pluginRemovalError: String?
+    /// Both startup and Auto Mode can refresh hooks before the move prompt has been answered.
+    private var canInstallPlugin: Bool {
+        guard let agentInstaller else { return true }
+        return ApplicationsFolder.isInstalled(agentInstaller.executable)
+    }
     /// The rules in effect.
     private var activeRules: AutomationConfiguration {
         var rules = automation
@@ -78,7 +91,7 @@ final class AwakeModel: ObservableObject {
                                      lowBatteryProtectionEnabled: lowBatteryProtectionEnabled,
                                      lowBatteryThreshold: lowBatteryThreshold).pauseReason(for: powerSource)
     }
-    /// Auto Awake is on and working, but nothing matches yet. Includes the first check, which usually takes a moment.
+    /// Auto Mode is on and working, but nothing matches yet. Includes the first check, which usually takes a moment.
     var isWaitingForMatch: Bool {
         isAutoSession && !isAwake && pauseReason == nil && activeRules.hasEnabledConditions &&
             automaticMonitoringError == nil && automaticMatches.isEmpty
@@ -90,7 +103,7 @@ final class AwakeModel: ObservableObject {
         if automaticMonitoringError != nil { return String(localized: "Process monitoring unavailable") }
         if !hasCheckedAutomation { return String(localized: "Checking…") }
         if !automaticMatches.isEmpty { return isAwake ? String(localized: "Keeping awake") : String(localized: "Unable to keep awake") }
-        if session.isAutomatic(at: Date()) { return String(localized: "Loading") }
+        if session.isAutomatic(at: .now) { return String(localized: "Loading") }
         return String(localized: "Waiting")
     }
 
@@ -122,6 +135,12 @@ final class AwakeModel: ObservableObject {
     }
 
     private static func savedTimerChoices(_ defaults: UserDefaults) -> [SessionDuration] {
+        // 1.0 saved the selected time but only wrote the buttons when someone customized them.
+        if defaults.object(forKey: "timerChoices") == nil, defaults.integer(forKey: "duration") == SessionDuration.fifteenMinutes.rawValue {
+            let choices = [SessionDuration.fifteenMinutes, .thirtyMinutes, .oneHour, .twoHours]
+            defaults.set(choices.map(\.rawValue), forKey: "timerChoices")
+            return choices
+        }
         let saved = (defaults.array(forKey: "timerChoices") as? [Int] ?? []).compactMap(SessionDuration.init(rawValue:)).filter(\.isTimed)
         return saved.count == SessionDuration.defaultTimes.count && Set(saved).count == saved.count ? saved : SessionDuration.defaultTimes
     }
@@ -199,12 +218,15 @@ final class AwakeModel: ObservableObject {
     private let assertions: PowerAsserting
     private let lidDisplay: ClosedLidDisplay
     private let helper: ClosedLidHelper
+    private let agentInstaller: AgentIntegrationInstaller?
     private var timer: AnyCancellable?
+    private var clockChanges: AnyCancellable?
     private var activation: AnyCancellable?
     private var wake: AnyCancellable?
     private var thermal: AnyCancellable?
     private var sleep: AnyCancellable?
     private var screens: AnyCancellable?
+    private var customAgentRequests: AnyCancellable?
     private var powerSourceMonitor: PowerSourceMonitor?
     private var reconcileTask: Task<Void, Never>?
     private var revision = 0
@@ -218,9 +240,9 @@ final class AwakeModel: ObservableObject {
     private var lidMonitor: LidStateProviding?
     private var isLidClosed: Bool { lidMonitor?.isClosed == true }
     private var pendingSleep: Task<Void, Never>?
-    private var handoffUntil: Date?
+    private var handoffUntil: ContinuousClock.Instant?
     private var automaticExpiryTask: Task<Void, Never>?
-    private var isShuttingDown = false
+    @Published private(set) var isShuttingDown = false
     private(set) var hasShutDown = false
 
     init(defaults: UserDefaults = .standard, languageDomain: String? = Bundle.main.bundleIdentifier, monitorAutomatically: Bool = true,
@@ -228,9 +250,11 @@ final class AwakeModel: ObservableObject {
          lid: LidStateProviding? = nil, assertions: PowerAsserting = PowerAssertions(),
          activityMonitor: AutomaticActivityMonitor? = nil,
          installedAgents: (() -> Set<AgentProduct>)? = nil,
+         agentInstaller: AgentIntegrationInstaller? = AwakeModel.bundledAgentInstaller,
          thermalStateProvider: @escaping () -> ProcessInfo.ThermalState = { ProcessInfo.processInfo.thermalState },
          powerSourceProvider: @escaping () -> PowerSourceState = { PowerSourceMonitor.currentState() }) {
         self.helper = helper ?? HelperClient()
+        self.agentInstaller = agentInstaller
         self.assertions = assertions
         self.activityMonitor = activityMonitor ?? AutomaticActivityMonitor()
         self.defaults = defaults
@@ -267,13 +291,8 @@ final class AwakeModel: ObservableObject {
             try? lidDisplay.setDimmed(false)
         }
         refreshAgents()
-        if let approved = defaults.object(forKey: "agentAdaptersApproved") as? Bool {
-            isPluginApproved = approved
-        } else {
-            // Earlier versions installed it automatically; keep existing installations working.
-            isPluginApproved = !installedPluginTools.isEmpty
-        }
-        if isPluginApproved, allowsMonitoring, !installedPluginTools.isEmpty {
+        isPluginApproved = Self.pluginApproved(defaults: defaults, previouslyInstalled: !installedPluginTools.isEmpty)
+        if isPluginApproved, allowsMonitoring, canInstallPlugin, !installedPluginTools.isEmpty {
             // An app update can carry a fix for the plugin, which agents load whether or not Ceylon is in use.
             do { try agentInstaller?.install(for: Set(installedPluginTools.map(\.product))) }
             catch { Log.automation.error("The agent plugin couldn't be updated: \(Log.english(error.localizedDescription), privacy: .public)") }
@@ -287,6 +306,9 @@ final class AwakeModel: ObservableObject {
         timer = Timer.publish(every: 10, on: .main, in: .common).autoconnect().sink { [weak self] _ in
             self?.tick()
         }
+        clockChanges = NotificationCenter.default.publisher(for: .NSSystemClockDidChange)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.tick() }
         activation = NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
             .sink { [weak self] _ in
                 self?.refreshServices()
@@ -345,6 +367,10 @@ final class AwakeModel: ObservableObject {
             processScanFailedAt = nil
         }
         if automaticMonitoringError != error?.localizedDescription { automaticMonitoringError = error?.localizedDescription }
+        if !installedAgents.contains(.hermes), current.contains(where: { $0.id == AgentProduct.hermes.matchID }) {
+            runningAgents.insert(.hermes)
+            installedAgents.insert(.hermes)
+        }
         if error == nil || !current.isEmpty { handoffUntil = nil }
         if current.map(\.id) != automaticMatches.map(\.id) {
             let summary = current.isEmpty ? "none" : current.map(\.logDescription).joined(separator: ", ")
@@ -357,7 +383,7 @@ final class AwakeModel: ObservableObject {
     /// Choosing the running session's time again restarts its countdown. Auto and unlimited sessions have none.
     func selectDuration(_ selected: SessionDuration) {
         if selected != duration { duration = selected }
-        else if isManuallyAwake, deadline != nil { setAwake(true) }
+        else if isManuallyAwake, countdownEnd != nil { setAwake(true) }
     }
 
     func setAwake(_ enabled: Bool) {
@@ -365,13 +391,14 @@ final class AwakeModel: ObservableObject {
         // Keep an existing manual hold through Auto's first scan. A failed or stuck scan
         // may use the retry window, but never starts a release delay without a real match.
         if enabled && isManuallyAwake && isAwake && duration == .automatic {
-            handoffUntil = Date().addingTimeInterval(AutomaticActivityMonitor.retryWindow)
+            handoffUntil = ContinuousClock.now + .seconds(AutomaticActivityMonitor.retryWindow)
         }
         if let selected = enabled ? duration : session.duration {
             Log.power.notice("Session \(enabled ? "started" : "ended", privacy: .public): \(selected.logName, privacy: .public)")
         }
-        session.setDuration(enabled ? duration : nil, now: Date())
-        deadline = session.manualDeadline
+        let now = ContinuousClock.now
+        session.setDuration(enabled ? duration : nil, now: now)
+        deadline = session.displayedDeadline(at: now, wallTime: Date())
         scheduleExpiry()
         if wasAuto || isAutoSession {
             configureAutomation()
@@ -380,16 +407,15 @@ final class AwakeModel: ObservableObject {
         }
     }
 
-    private func updatePowerState() {
+    private func updatePowerState(at now: ContinuousClock.Instant = .now) {
         let currentThermalState = thermalStateProvider()
         if thermalState != currentThermalState { thermalState = currentThermalState }
         let currentPowerSource = powerSourceProvider()
         if powerSource != currentPowerSource { powerSource = currentPowerSource }
         let previous = isAwake
-        let now = Date()
         // A power notification can beat the countdown task to the main actor. Check
         // expiry against the same instant used below to avoid a gap at the deadline.
-        if let deadline, now >= deadline { finishCountdown(); return }
+        if let countdownEnd, now >= countdownEnd { finishCountdown(); return }
         let handingOff = isAutoSession && handoffUntil.map { $0 > now } == true
         let desired = !isShuttingDown && pauseReason == nil && (session.isAwake(at: now) || handingOff)
         if desired {
@@ -481,12 +507,29 @@ final class AwakeModel: ObservableObject {
         return true
     }
 
-    /// Adds a custom agent, or replaces the one with the same ID.
-    func saveCustomAgent(_ agent: CustomAgentRule) {
-        if let index = automation.customAgents.firstIndex(where: { $0.id == agent.id }) {
-            automation.customAgents[index] = agent
-        } else {
-            automation.customAgents.append(agent)
+    @discardableResult
+    func saveCustomAgent(_ draft: CustomAgentRule, original: CustomAgentRule? = nil) -> CustomAgentRule? {
+        var rules = automation
+        let conflict = rules.saveCustomAgent(draft, original: original)
+        if rules != automation { automation = rules }
+        return conflict
+    }
+
+    /// Saves agents added from the command line, now and whenever one arrives.
+    func receiveCustomAgents() {
+        receiveWaitingAgents()
+        customAgentRequests = DistributedNotificationCenter.default().publisher(for: CustomAgentCommand.requestAdded)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.receiveWaitingAgents() }
+    }
+
+    private func receiveWaitingAgents() {
+        CustomAgentInbox().receive { requests in
+            var rules = automation
+            for request in requests where rules.setCustomAgent(name: request.name, script: request.script) {
+                Log.automation.notice("Saved a custom agent from the command line: \(request.name, privacy: .public)")
+            }
+            if rules != automation { automation = rules }
         }
     }
 
@@ -496,9 +539,8 @@ final class AwakeModel: ObservableObject {
 
     private func configureAutomation() {
         guard !isShuttingDown else { return }
-        let rules = activeRules
-        let shouldMonitor = isAutoSession && rules.hasEnabledConditions
-        if shouldMonitor && allowsMonitoring && rules.agentsEnabled, let installer = agentInstaller {
+        // Check consent before filtering the rules. A new agent can be the first to need an adapter.
+        if isAutoSession, allowsMonitoring, isPluginApproved, automation.agentsEnabled, canInstallPlugin, let installer = agentInstaller {
             // Adds the plugin to newly installed agents and keeps the Cursor and Antigravity hooks pointed at this app.
             // A configuration folder left by an uninstalled agent doesn't get it.
             refreshAgents()
@@ -507,6 +549,8 @@ final class AwakeModel: ObservableObject {
             catch { errorMessage = error.localizedDescription }
             refreshAgents()
         }
+        let rules = activeRules
+        let shouldMonitor = isAutoSession && rules.hasEnabledConditions
         if !shouldMonitor {
             handoffUntil = nil
             automaticMatches = []
@@ -524,7 +568,12 @@ final class AwakeModel: ObservableObject {
         if allowsMonitoring { activityMonitor.update(configuration: shouldMonitor ? rules : nil) }
     }
 
-    private var agentInstaller: AgentIntegrationInstaller? {
+    // Versions before the consent prompt installed the plugin automatically.
+    nonisolated static func pluginApproved(defaults: UserDefaults, previouslyInstalled: @autoclosure () -> Bool) -> Bool {
+        defaults.object(forKey: "agentAdaptersApproved") as? Bool ?? previouslyInstalled()
+    }
+
+    nonisolated static var bundledAgentInstaller: AgentIntegrationInstaller? {
         guard Bundle.main.bundleIdentifier == HelperIdentity.app,
               let resources = Bundle.main.resourceURL, let executable = Bundle.main.executableURL else { return nil }
         return AgentIntegrationInstaller(home: FileManager.default.homeDirectoryForCurrentUser,
@@ -540,11 +589,14 @@ final class AwakeModel: ObservableObject {
     /// Also finds agents running from an unusual location.
     func refreshRunningAgents() async {
         guard looksForRunningAgents else { return }
+        let lookForHermes = !installedAgents.contains(.hermes)
         let running = await Task.detached(priority: .userInitiated) {
-            Set(((try? ProcessSnapshot.capture()) ?? []).compactMap { $0.codingAgent?.product })
+            var products = Set(((try? ProcessSnapshot.capture(includingLaunchPaths: false)) ?? []).compactMap { $0.codingAgent?.product })
+            if lookForHermes, HermesGateway().isRunning { products.insert(.hermes) }
+            return products
         }.value
         runningAgents.formUnion(running)
-        refreshAgents()
+        checkPlugin()
     }
 
     /// Also applies a plugin that was added or removed outside Ceylon.
@@ -560,9 +612,15 @@ final class AwakeModel: ObservableObject {
         guard let installer = agentInstaller else { return }
         availablePluginTools = installer.availableTools
         installedPluginTools = installer.installedTools
+        hasPluginRemnants = !installedPluginTools.isEmpty || installer.hasPluginRemnants
+        openClawPolicyBlocked = installedPluginTools.contains(.openClaw) && installer.openClawPolicyBlocked
     }
 
     func installPlugin() {
+        guard canInstallPlugin else {
+            errorMessage = String(localized: "Move Ceylon to Applications and reopen it before installing the agent plugin.")
+            return
+        }
         isPluginApproved = true
         defaults.set(true, forKey: "agentAdaptersApproved")
         if let installer = agentInstaller {
@@ -578,11 +636,16 @@ final class AwakeModel: ObservableObject {
     func removePlugin() {
         isPluginApproved = false
         defaults.set(false, forKey: "agentAdaptersApproved")
+        if let pluginRemovalError, errorMessage == pluginRemovalError { errorMessage = nil }
+        pluginRemovalError = nil
         if let installer = agentInstaller {
             do {
                 try installer.uninstall()
                 Log.automation.notice("Removed the agent plugin.")
-            } catch { errorMessage = error.localizedDescription }
+            } catch {
+                pluginRemovalError = error.localizedDescription
+                errorMessage = pluginRemovalError
+            }
         }
         refreshAgents()
         configureAutomation()
@@ -609,7 +672,7 @@ final class AwakeModel: ObservableObject {
         var updated = session
         updated.updateAutomatic(hasMatch: !automaticMatches.isEmpty,
                                 enabled: activeRules.hasEnabledConditions,
-                                grace: automation.gracePeriod, now: Date())
+                                grace: automation.gracePeriod, now: .now)
         if session != updated { session = updated }
         scheduleAutomaticExpiry()
         updatePowerState()
@@ -617,10 +680,10 @@ final class AwakeModel: ObservableObject {
 
     private func scheduleAutomaticExpiry() {
         automaticExpiryTask?.cancel()
-        guard let expiry = handoffUntil ?? session.automaticDeadline, expiry > Date() else { return }
+        guard let expiry = handoffUntil ?? session.automaticDeadline, expiry > .now else { return }
         automaticExpiryTask = Task { [weak self] in
             do {
-                try await Task.sleep(for: .seconds(max(0, expiry.timeIntervalSinceNow)))
+                try await Task.sleep(until: expiry, clock: .continuous)
                 try Task.checkCancellation()
                 self?.handoffUntil = nil
                 self?.updatePowerState()
@@ -629,20 +692,24 @@ final class AwakeModel: ObservableObject {
     }
 
     func setClosedLid(_ enabled: Bool) {
+        pendingLidApproval = false
         if enabled {
-            do {
-                try helper.register()
-                helperStatus = helper.status
-                guard helperStatus == .enabled else {
-                    pendingLidApproval = true
-                    return
-                }
-            } catch {
-                errorMessage = error.localizedDescription
+            var registrationError: Error?
+            do { try helper.register() }
+            catch { registrationError = error }
+            // Registration can throw even though the request is now waiting for approval.
+            helperStatus = helper.status
+            switch helperStatus {
+            case .enabled: break
+            case .requiresApproval:
+                pendingLidApproval = true
+                helper.openApprovalSettings()
+                return
+            default:
+                errorMessage = registrationError?.localizedDescription ?? String(localized: "Ceylon couldn’t register the closed-lid helper. Move Ceylon to Applications and try again.")
                 return
             }
         }
-        pendingLidApproval = false
         // Closed-lid sessions can run in a bag; pause them if the Mac overheats. Users can still turn this off.
         if enabled && !closedLidEnabled && !heatProtectionEnabled { heatProtectionEnabled = true }
         if enabled && !closedLidEnabled { delayLidWarning() }
@@ -652,7 +719,10 @@ final class AwakeModel: ObservableObject {
         reconcile()
     }
 
-    func openHelperApproval() { SMAppService.openSystemSettingsLoginItems() }
+    func openHelperApproval() {
+        if closedLidEnabled || pendingLidApproval { setClosedLid(true) }
+        else { helper.openApprovalSettings() }
+    }
 
     func setLaunchAtLogin(_ enabled: Bool) {
         do {
@@ -676,6 +746,7 @@ final class AwakeModel: ObservableObject {
         isShuttingDown = true
         activityMonitor.stop()
         timer = nil
+        clockChanges = nil
         thermal = nil
         sleep = nil
         screens = nil
@@ -700,14 +771,20 @@ final class AwakeModel: ObservableObject {
         let status = helper.status, login = SMAppService.mainApp.status == .enabled
         if helperStatus != status { helperStatus = status }
         if launchAtLogin != login { launchAtLogin = login }
-        if pendingLidApproval, helperStatus == .enabled { setClosedLid(true) }
+        if pendingLidApproval, helperStatus != .requiresApproval {
+            pendingLidApproval = false
+            if helperStatus == .enabled { setClosedLid(true) }
+        }
     }
 
-    func tick(at now: Date = Date()) {
-        if let deadline, now >= deadline { finishCountdown() }
+    func tick(at now: ContinuousClock.Instant = .now, wallTime: Date = Date()) {
+        if let countdownEnd, now >= countdownEnd { finishCountdown() }
         else {
+            // Resynchronize after clock changes, including changes while asleep.
+            if let deadline, let adjusted = session.displayedDeadline(at: now, wallTime: wallTime),
+               abs(adjusted.timeIntervalSince(deadline)) > 0.1 { self.deadline = adjusted }
             if let confirmedLeaseUntil, confirmedLeaseUntil <= ProcessInfo.processInfo.systemUptime { self.confirmedLeaseUntil = nil }
-            updatePowerState()
+            updatePowerState(at: now)
             if isAwake { reconcile() }
         }
         refreshServices()
@@ -715,10 +792,10 @@ final class AwakeModel: ObservableObject {
 
     private func scheduleExpiry() {
         expiryTask?.cancel()
-        guard let deadline, isManuallyAwake else { return }
+        guard let countdownEnd, isManuallyAwake else { return }
         expiryTask = Task { [weak self] in
             do {
-                try await Task.sleep(for: .seconds(max(0, deadline.timeIntervalSinceNow)))
+                try await Task.sleep(until: countdownEnd, clock: .continuous)
                 try Task.checkCancellation()
                 self?.finishCountdown()
             } catch { /* A changed duration or stopped session cancels expiry. */ }
@@ -726,13 +803,13 @@ final class AwakeModel: ObservableObject {
     }
 
     private func finishCountdown() {
-        guard isManuallyAwake, deadline != nil else { return }
+        guard isManuallyAwake, countdownEnd != nil else { return }
         switch countdownEndAction {
         case .sleep:
             setAwake(false)
         case .setToAuto:
-            Log.power.notice("Countdown ended; switching to Auto Awake.")
-            // Selecting Auto restarts the active session as Auto Awake, as choosing it in the menu does.
+            Log.power.notice("Countdown ended; switching to Auto Mode.")
+            // Selecting Auto restarts the active session as Auto Mode, as choosing it in the menu does.
             duration = .automatic
         }
     }

@@ -6,6 +6,7 @@ protocol ClosedLidHelper: AnyObject {
     var status: SMAppService.Status { get }
     var onConnectionLoss: (() -> Void)? { get set }
     func register() throws
+    func openApprovalSettings()
     func unregister() async throws
     func renew() async throws
     func end() async throws -> Bool
@@ -23,8 +24,9 @@ final class HelperClient: ClosedLidHelper {
 
     func register() throws {
         if status == .notRegistered || status == .notFound { try service.register() }
-        if status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
     }
+
+    func openApprovalSettings() { SMAppService.openSystemSettingsLoginItems() }
 
     func unregister() async throws {
         disconnect()

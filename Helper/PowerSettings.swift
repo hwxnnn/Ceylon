@@ -2,15 +2,11 @@ import Foundation
 
 final class PowerSettings: SleepSettings {
     func isSleepDisabled() throws -> Bool {
-        let output = try run(["-g"])
         // Read the system-wide SleepDisabled value, not an idle timer or assertion.
-        for line in output.split(separator: "\n") {
-            let fields = line.split(whereSeparator: { $0.isWhitespace })
-            if fields.first == "SleepDisabled", let value = fields.last, ["0", "1"].contains(value) {
-                return value == "1"
-            }
+        guard let disabled = PmsetOutput.isSleepDisabled(in: try run(["-g"])) else {
+            throw failure("macOS didn’t report its sleep setting. Closed-lid mode was not changed.")
         }
-        throw failure("macOS didn’t report its sleep setting. Closed-lid mode was not changed.")
+        return disabled
     }
 
     func setSleepDisabled(_ disabled: Bool) throws {

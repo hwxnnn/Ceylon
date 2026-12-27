@@ -1,5 +1,6 @@
 #!/bin/zsh
-# Builds a Developer ID–signed, notarized, stapled Ceylon disk image in dist/.
+# Builds a Developer ID–signed, notarized, stapled Ceylon disk image and zip in dist/.
+# The install script and the app's own updates download the zip.
 #
 # One-time setup (stores an app-specific password in the login keychain):
 #   xcrun notarytool store-credentials ceylon-notary --apple-id <apple-id> --team-id 867PL24QLQ
@@ -52,6 +53,11 @@ if [[ -z "${SKIP_NOTARIZATION:-}" ]]; then
   xcrun stapler staple "$app"
 fi
 
+print "Creating the zip…"
+zip="$dist/Ceylon-$version.zip"
+rm -f "$zip"
+ditto -c -k --keepParent "$app" "$zip"
+
 print "Creating the disk image…"
 dmg="$dist/Ceylon-$version.dmg"
 mkdir "$work/dmg"
@@ -71,4 +77,4 @@ else
   print "Skipped notarization; this disk image will be blocked by Gatekeeper on other Macs."
 fi
 
-print "Built $dmg ($version, build $build)."
+print "Built $dmg and $zip ($version, build $build)."

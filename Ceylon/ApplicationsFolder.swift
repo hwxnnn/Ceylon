@@ -25,7 +25,7 @@ enum ApplicationsFolder {
             Log.app.error("Move to Applications failed: \(error.localizedDescription, privacy: .public)")
             let failure = NSAlert()
             failure.messageText = String(localized: "Ceylon couldn’t move itself")
-            failure.informativeText = String(localized: "Quit Ceylon, then drag it into the Applications folder in Finder.")
+            failure.informativeText = error.localizedDescription
             failure.runModal()
         }
         #endif
@@ -41,8 +41,19 @@ enum ApplicationsFolder {
     @MainActor private static func move(_ source: URL) throws {
         let manager = FileManager.default
         let destination = URL(fileURLWithPath: "/Applications").appendingPathComponent(source.lastPathComponent)
-        if manager.fileExists(atPath: destination.path) { try manager.trashItem(at: destination, resultingItemURL: nil) }
-        try manager.copyItem(at: source, to: destination)
+        try AppUpdateSource().installCopy(of: source, at: destination, isRunning: { target in
+            NSRunningApplication.runningApplications(withBundleIdentifier: HelperIdentity.app).contains {
+                !$0.isTerminated && $0.bundleURL?.resolvingSymlinksInPath().path == target.resolvingSymlinksInPath().path
+            }
+        }, prepare: removeQuarantine)
+        try Relaunch.quitAndOpen(destination)
+        // A translocated source is a read-only mirror. Leave downloads on disk if scheduling the relaunch failed.
+        if !source.path.contains("/AppTranslocation/"), !source.path.hasPrefix("/Volumes/") {
+            try? manager.trashItem(at: source, resultingItemURL: nil)
+        }
+    }
+
+    private static func removeQuarantine(_ destination: URL) throws {
         // A copy keeps the download quarantine, which would translocate the moved app again.
         let xattr = Process()
         xattr.executableURL = URL(fileURLWithPath: "/usr/bin/xattr")
@@ -50,10 +61,6 @@ enum ApplicationsFolder {
         xattr.standardError = FileHandle.nullDevice
         try xattr.run()
         xattr.waitUntilExit()
-        // A translocated source is a read-only mirror; the original stays wherever the user downloaded it.
-        if !source.path.contains("/AppTranslocation/"), !source.path.hasPrefix("/Volumes/") {
-            try? manager.trashItem(at: source, resultingItemURL: nil)
-        }
-        try Relaunch.quitAndOpen(destination)
+        guard xattr.terminationStatus == 0 else { throw AppMoveError.invalidCopy }
     }
 }

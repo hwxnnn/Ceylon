@@ -1,16 +1,17 @@
 import Foundation
 
-/// Auto Awake, no limit, or a length of time in whole minutes. The raw value is what's saved, in seconds.
+/// Auto Mode, no limit, or a length of time in whole minutes. The raw value is what's saved, in seconds.
 struct SessionDuration: RawRepresentable, Hashable, Identifiable {
     static let automatic = SessionDuration(seconds: -1)
     static let indefinitely = SessionDuration(seconds: 0)
+    static let tenMinutes = SessionDuration(seconds: 600)
     static let fifteenMinutes = SessionDuration(seconds: 900)
     static let thirtyMinutes = SessionDuration(seconds: 1800)
     static let oneHour = SessionDuration(seconds: 3600)
     static let twoHours = SessionDuration(seconds: 7200)
 
     /// The times the menu offers until the user changes them.
-    static let defaultTimes = [fifteenMinutes, thirtyMinutes, oneHour, twoHours]
+    static let defaultTimes = [tenMinutes, thirtyMinutes, oneHour, twoHours]
     static let minuteRange = 1...1440
 
     let rawValue: Int
@@ -30,15 +31,22 @@ struct SessionDuration: RawRepresentable, Hashable, Identifiable {
 
     /// Reads what the user types: minutes alone, "1h 30m", "1.5 hours", "1:30", or "1시간 30분".
     init?(text: String) {
-        let text = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        // Swift's numeric parser expects ASCII even when a decimal digit matches the regex.
+        let text = String(text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased().map { character in
+            guard character.unicodeScalars.count == 1, character.unicodeScalars.first?.properties.numericType == .decimal,
+                  let digit = character.wholeNumberValue else { return character }
+            return Character(String(digit))
+        })
         let minutes: Double
-        if let match = text.wholeMatch(of: #/(\d{1,2}):([0-5]\d)/#) {
-            minutes = Double(match.1)! * 60 + Double(match.2)!
-        } else if let match = text.wholeMatch(of: #/(\d{1,4})/#) {
-            minutes = Double(match.1)!
-        } else if let match = text.wholeMatch(of: #/(?:(\d{1,2}(?:\.\d{1,2})?)\s*(?:hours|hour|hrs|hr|h|시간))?\s*(?:(\d{1,4})\s*(?:minutes|minute|mins|min|m|분))?/#),
-                  match.1 != nil || match.2 != nil {
-            minutes = (match.1.flatMap { Double($0) } ?? 0) * 60 + (match.2.flatMap { Double($0) } ?? 0)
+        if let match = text.wholeMatch(of: #/([0-9]{1,2}):([0-5][0-9])/#),
+           let hours = Double(match.1), let remainder = Double(match.2) {
+            minutes = hours * 60 + remainder
+        } else if let match = text.wholeMatch(of: #/([0-9]{1,4})/#), let value = Double(match.1) {
+            minutes = value
+        } else if let match = text.wholeMatch(of: #/(?:([0-9]{1,2}(?:\.[0-9]{1,2})?)\s*(?:hours|hour|hrs|hr|h|시간))?\s*(?:([0-9]{1,4})\s*(?:minutes|minute|mins|min|m|분))?/#),
+                  match.1 != nil || match.2 != nil,
+                  let hours = Double(match.1 ?? "0"), let remainder = Double(match.2 ?? "0") {
+            minutes = hours * 60 + remainder
         } else { return nil }
         self.init(minutes: Int(minutes.rounded()))
     }
@@ -46,7 +54,7 @@ struct SessionDuration: RawRepresentable, Hashable, Identifiable {
     var isTimed: Bool { rawValue > 0 }
 
     var title: String {
-        if self == .automatic { return String(localized: "Auto Awake") }
+        if self == .automatic { return String(localized: "Auto Mode") }
         if self == .indefinitely { return String(localized: "Until turned off") }
         return units(.wide)
     }
@@ -60,7 +68,7 @@ struct SessionDuration: RawRepresentable, Hashable, Identifiable {
 
     /// The same in every language.
     var logName: String {
-        self == .automatic ? "Auto Awake" : self == .indefinitely ? "until turned off" : "\(rawValue / 60) minutes"
+        self == .automatic ? "Auto Mode" : self == .indefinitely ? "until turned off" : "\(rawValue / 60) minutes"
     }
 
     func deadline(from date: Date) -> Date? {
@@ -88,7 +96,7 @@ struct SessionDuration: RawRepresentable, Hashable, Identifiable {
 
 /// What a timed session does when its countdown reaches zero.
 enum CountdownEndAction: String, CaseIterable, Identifiable {
-    /// Hand the session to Auto Awake, which keeps the Mac awake only while a rule matches.
+    /// Hand the session to Auto Mode, which keeps the Mac awake only while a rule matches.
     case setToAuto
     /// End the session so the Mac sleeps on its normal schedule.
     case sleep

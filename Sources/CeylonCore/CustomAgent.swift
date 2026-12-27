@@ -16,10 +16,13 @@ struct CustomAgentRule: Codable, Identifiable, Equatable {
     /// Trims the name and normalizes line endings. Returns nil if either field is empty.
     static func validated(name: String, script: String) -> (name: String, script: String)? {
         let name = name.split(whereSeparator: \.isNewline).joined(separator: " ").trimmingCharacters(in: .whitespaces)
-        let script = script.replacingOccurrences(of: "\r\n", with: "\n")
-        guard !name.isEmpty, !script.contains("\0"),
-              !script.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        guard !name.isEmpty, let script = validatedScript(script) else { return nil }
         return (name, script)
+    }
+
+    static func validatedScript(_ script: String) -> String? {
+        guard !script.contains("\0"), !script.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        return script.replacingOccurrences(of: "\r\n", with: "\n")
     }
 }
 
@@ -36,10 +39,10 @@ enum CustomAgentScript {
     static let template = String(localized: """
     #!/bin/sh
     # Exit 0 while the agent is working, or 1 while it is idle.
-    # Ceylon runs this every 10 seconds during Auto Awake.
+    # Ceylon runs this every 10 seconds during Auto Mode.
 
     # Example: open, with a session file changed in the last minute.
-    pgrep -xq my-agent || exit 1
+    pgrep -axq my-agent || exit 1
     find ~/.my-agent/sessions -type f -mtime -60s | grep -q .
 
     """)
@@ -138,15 +141,29 @@ enum CustomAgentScript {
         posix_spawnattr_setpgroup(&attributes, 0)
         posix_spawnattr_setflags(&attributes, Int16(POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_SETSIGMASK | POSIX_SPAWN_CLOEXEC_DEFAULT))
 
-        var environment = ProcessInfo.processInfo.environment
-        // Apps launched from Finder don't inherit the shell's PATH, where agents are usually installed.
-        environment["PATH"] = ["\(NSHomeDirectory())/.local/bin", "/opt/homebrew/bin", "/usr/local/bin",
-                               "/usr/bin", "/bin", "/usr/sbin", "/sbin"].joined(separator: ":")
         var argv = arguments.map { strdup($0) } + [nil]
         var envp = environment.map { strdup("\($0.key)=\($0.value)") } + [nil]
         defer { (argv + envp).forEach { free($0) } }
         return posix_spawn(&pid, arguments[0], &actions, &attributes, &argv, &envp)
     }
+
+    /// The only variables a script gets, so a test from a terminal or an agent matches Auto Mode.
+    /// Ceylon's own aren't passed on, because `open` gives an app everything the shell has exported.
+    private static var environment: [String: String] {
+        let home = NSHomeDirectory()
+        var environment = [
+            "HOME": home, "USER": NSUserName(), "LOGNAME": NSUserName(), "TMPDIR": NSTemporaryDirectory(),
+            // Includes the folders where agents are usually installed, which apps opened from Finder don't get.
+            "PATH": ["\(home)/.local/bin", "/opt/homebrew/bin", "/usr/local/bin",
+                     "/usr/bin", "/bin", "/usr/sbin", "/sbin"].joined(separator: ":")
+        ]
+        environment["SHELL"] = loginShell
+        // The one exception, for scripts that use SSH. Its path differs in each login session, so a script can't set it itself.
+        environment["SSH_AUTH_SOCK"] = ProcessInfo.processInfo.environment["SSH_AUTH_SOCK"]
+        return environment
+    }
+
+    private static let loginShell = getpwuid(getuid()).map { String(cString: $0.pointee.pw_shell) }
 
     /// Empties the pipe so the script never blocks on it, keeping only the start for an error message.
     private static func drain(_ descriptor: Int32, into output: inout Data) {

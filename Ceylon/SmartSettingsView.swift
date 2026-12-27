@@ -10,6 +10,7 @@ struct SmartSettingsView: View {
     @State private var confirmingPlugin = false
     @State private var isAddingAgent = false
     @State private var editedAgent: CustomAgentRule?
+    @State private var copiedPrompt: UUID?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -111,7 +112,7 @@ struct SmartSettingsView: View {
                 }
                 .labelsHidden()
                 .frame(width: 190, alignment: .leading)
-                .help("In Auto Awake, the delay starts after the last rule stops matching.")
+                .help("In Auto Mode, the delay starts after the last rule stops matching.")
             }
 
             if let error = model.automaticMonitoringError {
@@ -183,9 +184,28 @@ struct SmartSettingsView: View {
                     .disabled(!model.automation.agentsEnabled)
             }
 
-            Button("Add Custom Agent…") { isAddingAgent = true }
-                .disabled(!model.automation.agentsEnabled)
-                .help("Use a short script to tell Ceylon when another agent is working.")
+            if model.openClawPolicyBlocked {
+                Label("OpenClaw blocks Ceylon. Allow and enable ceylon-activity in OpenClaw’s plugin settings to detect activity.",
+                      systemImage: "exclamationmark.triangle")
+                    .font(.callout)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
+            }
+
+            HStack {
+                Button("Add Custom Agent…") { isAddingAgent = true }
+                    .help("Use a short script to tell Ceylon when another agent is working.")
+                Button(action: copySkillPrompt) {
+                    // Both labels take up space, so the button keeps its width.
+                    ZStack {
+                        Text("Copy Skill Prompt").opacity(copiedPrompt == nil ? 1 : 0)
+                        Text("Copied").opacity(copiedPrompt == nil ? 0 : 1)
+                    }
+                }
+                .accessibilityLabel(copiedPrompt == nil ? Text("Copy Skill Prompt") : Text("Copied"))
+                .help("Paste it into an agent, such as Codex, to install a skill that writes custom agent scripts and adds them here.")
+            }
+            .disabled(!model.automation.agentsEnabled)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(8)
@@ -209,6 +229,17 @@ struct SmartSettingsView: View {
         .frame(maxWidth: .infinity)
         .padding(.horizontal, 24)
         .padding(.vertical, 20)
+    }
+
+    private func copySkillPrompt() {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(CustomAgentSkill.prompt, forType: .string)
+        let copy = UUID()
+        copiedPrompt = copy
+        Task {
+            try? await Task.sleep(for: .seconds(1.6))
+            if copiedPrompt == copy { copiedPrompt = nil }
+        }
     }
 
     private func removeApplication() {

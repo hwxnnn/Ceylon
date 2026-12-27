@@ -65,6 +65,7 @@ struct RenderSettings {
                     "showMenuBarCountdown": populated,
                     "closedLidEnabled": false,
                     "agentAdaptersApproved": fixture != "adapter", // Also shows Agents without the plugin.
+                    "checksForUpdates": fixture != "disabled",
                     "keepDisplayOn": false
                 ], forName: suite)
                 let installed: Set<AgentProduct> = switch fixture {
@@ -78,11 +79,20 @@ struct RenderSettings {
                     PowerSourceState(source: fixture == "battery" || fixture == "adapter" ? .battery : .powerAdapter,
                                      batteryPercentage: fixture == "battery" ? 10 : 80)
                 })
+                let release = AppRelease(tag: "1.1", version: AppVersion("1.1")!)
+                let updateState: Updater.State = switch fixture {
+                case "populated": .available(release)
+                case "disabled": .installing(release)
+                case "battery": .failed(AppUpdateError.checkFailed.localizedDescription)
+                case "adapter": .upToDate
+                default: .idle
+                }
+                let updater = Updater(defaults: defaults, version: "1.0.0", state: updateState)
                 let suffix = fixture == "empty" ? "" : "-\(fixture)"
 
                 for tab in SettingsTab.allCases {
                     let context = "\(name)\(suffix), initial \(tab.title)"
-                    let view = NSHostingView(rootView: SettingsView(model: model, selectedTab: tab).environment(\.colorScheme, scheme))
+                    let view = NSHostingView(rootView: SettingsView(model: model, updater: updater, selectedTab: tab).environment(\.colorScheme, scheme))
                     view.appearance = NSAppearance(named: appearance)
                     let size = paneSize(tab, configuration: model.automation)
                     let window = NSWindow(contentRect: NSRect(origin: .zero, size: size),
@@ -115,8 +125,8 @@ struct RenderSettings {
                 }
             }
 
-            for agent in [nil, CustomAgentRule(name: "Aider", script: "#!/bin/sh\npgrep -xq aider")] {
-                let view = NSHostingView(rootView: CustomAgentEditor(agent: agent, onSave: { _ in }).environment(\.colorScheme, scheme))
+            for agent in [nil, CustomAgentRule(name: "Aider", script: "#!/bin/sh\npgrep -axq aider")] {
+                let view = NSHostingView(rootView: CustomAgentEditor(agent: agent, onSave: { _, _ in nil }).environment(\.colorScheme, scheme))
                 view.appearance = NSAppearance(named: appearance)
                 let window = NSWindow(contentRect: NSRect(origin: .zero, size: view.fittingSize),
                                       styleMask: [.titled], backing: .buffered, defer: false)

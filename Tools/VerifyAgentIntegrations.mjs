@@ -12,8 +12,9 @@ const roots = [];
 async function load(name) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "ceylon-adapter-"));
   roots.push(home);
-  const timers = new Set(), immediates = [];
-  const context = vm.createContext({ process, console, Date, AbortController,
+  const timers = new Set(), immediates = [], clock = { offset: 0 };
+  class ShiftedDate extends Date { static now() { return Date.now() + clock.offset; } }
+  const context = vm.createContext({ process, console, Date: ShiftedDate, AbortController,
     setInterval(callback) { const timer = { callback, unref() {} }; timers.add(timer); return timer; },
     clearInterval(timer) { timers.delete(timer); },
     setImmediate(callback) { immediates.push(callback); },
@@ -30,7 +31,7 @@ async function load(name) {
   });
   await module.evaluate();
   const directory = path.join(home, "Library/Application Support/Ceylon/AgentActivity");
-  return { adapter: module.namespace.default, timers,
+  return { adapter: module.namespace.default, timers, clock,
     state(session) {
       const records = fs.existsSync(directory) ? fs.readdirSync(directory).filter(f => f.endsWith(".json"))
         .map(f => JSON.parse(fs.readFileSync(path.join(directory, f), "utf8"))) : [];
@@ -149,7 +150,82 @@ try {
   pi.flush();
   assert.equal(pi.state(session), undefined, "Older Pi versions must release without agent_settled.");
   emit("session_shutdown");
-  console.log("OpenCode V1/V2 and Pi adapter lifecycle checks passed (idle, work, retry, questions, permissions, cancellation, concurrent sessions, shutdown). ");
+
+  const manifest = JSON.parse(fs.readFileSync(path.join(project, "AgentIntegrations/openclaw.plugin.json"), "utf8"));
+  // OpenClaw loads plugins in several modes, and older versions have only the second way to listen.
+  for (const [mode, hasSubscriptions] of [["full", true], ["full", false], ["discovery", true], ["setup-only", true]]) {
+    const claw = await load("openclaw");
+    const subscribers = new Set(), listeners = new Set(), disposers = [];
+    assert.equal(claw.adapter.id, manifest.id, "OpenClaw rejects a plugin whose ID differs from its manifest.");
+    claw.adapter.register({ registrationMode: mode,
+      agent: hasSubscriptions ? { events: { registerAgentEventSubscription: (subscription) => subscribers.add(subscription) } } : undefined,
+      runtime: { events: { onAgentEvent(listener) { listeners.add(listener); return () => listeners.delete(listener); } } },
+      lifecycle: { onDispose: (dispose) => disposers.push(dispose) } });
+    assert.equal(claw.timers.size, 0, "Loading an OpenClaw plugin must not start background work.");
+    assert.deepEqual([subscribers.size, listeners.size], { full: hasSubscriptions ? [1, 0] : [0, 1], discovery: [0, 1], "setup-only": [0, 0] }[mode]);
+    if (mode === "setup-only") continue;
+    const run = (phase, data = {}, runId = "run", stream = "lifecycle") => {
+      const event = { runId, stream, data: { phase, ...data } };
+      for (const { streams, phases, handle } of subscribers) if (streams.includes(stream) && phases.includes(phase)) handle(event);
+      for (const listener of listeners) listener(event);
+    };
+    const record = (runId = "run") => claw.state(crypto.createHash("sha256").update(runId).digest("hex"));
+    run("start");
+    assert.equal(record().working, true);
+    run("finishing");
+    run("start");
+    assert.equal(record().working, true, "Only an end or an error finishes a turn, and a retry starts it again.");
+    run("waiting-approval", { approvalId: "a", command: "do-not-store" });
+    run("waiting-approval", { approvalId: "b" });
+    run("approval-resolved", { approvalId: "a" });
+    claw.heartbeat();
+    assert.equal(record(), undefined, "One answered approval must not hide another.");
+    run("approval-resolved", { approvalId: "b" });
+    assert.equal(record().working, true);
+    run("start", { name: "exec", toolCallId: "command" }, "run", "tool");
+    assert.equal(record().working, true);
+    run("start", { name: "ask_user", toolCallId: "question" }, "run", "tool");
+    assert.equal(record(), undefined);
+    run("result", { name: "ask_user", toolCallId: "question" }, "run", "tool");
+    assert.equal(record().working, true);
+    const sender = "announce:whatsapp:+15551234567";
+    run("start", {}, sender);
+    assert.equal(JSON.stringify(record(sender)).includes("1555"), false, "A run ID can include a phone number.");
+    run("end");
+    assert.equal(record(), undefined);
+    assert.equal(record(sender).working, true, "One completed run must not clear another.");
+    run("error", {}, sender);
+    run("error", {}, sender);
+    run("approval-resolved", { approvalId: "a" });
+    assert.deepEqual([record(), record(sender), claw.timers.size], [undefined, undefined, 0], "Late events must not revive a finished run.");
+    run("start");
+    claw.clock.offset = 59 * 60 * 1000;
+    claw.heartbeat();
+    assert.equal(record().working, true);
+    claw.clock.offset += 2 * 60 * 1000;
+    claw.heartbeat();
+    assert.deepEqual([record(), claw.timers.size], [undefined, 0], "A run that lost its end must not count forever.");
+    run("result", { name: "exec", toolCallId: "slow" }, "run", "tool");
+    assert.equal(record().working, true, "A slow tool can finish after its activity expired.");
+    run("waiting-approval", { approvalId: "a" });
+    run("start", { name: "ask_user", toolCallId: "q" }, "run", "tool");
+    claw.clock.offset += 61 * 60 * 1000;
+    claw.heartbeat();
+    assert.equal(claw.timers.size, 0);
+    run("approval-resolved", { approvalId: "a" });
+    assert.equal(record(), undefined, "An unanswered question was forgotten during a long wait.");
+    run("result", { name: "ask_user", toolCallId: "q" }, "run", "tool");
+    assert.equal(record().working, true);
+    claw.clock.offset += 61 * 60 * 1000;
+    claw.heartbeat();
+    run("end");
+    run("result", { name: "exec", toolCallId: "late" }, "run", "tool");
+    assert.deepEqual([record(), claw.timers.size], [undefined, 0], "Late events revived a finished run.");
+    run("start");
+    for (const dispose of disposers) dispose();
+    assert.deepEqual([record(), claw.timers.size, listeners.size], [undefined, 0, 0]);
+  }
+  console.log("OpenCode V1/V2, Pi, and OpenClaw adapter lifecycle checks passed (idle, work, retry, questions, permissions, cancellation, concurrent sessions, shutdown).");
 } finally {
   for (const root of roots) fs.rmSync(root, { recursive: true, force: true });
 }

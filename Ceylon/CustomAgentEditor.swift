@@ -2,8 +2,11 @@ import SwiftUI
 
 /// Adds or edits a custom agent. Nothing is saved, and the script never runs, until the user asks.
 struct CustomAgentEditor: View {
-    let isNew: Bool
-    let onSave: (CustomAgentRule) -> Void
+    private let original: CustomAgentRule?
+    private var isNew: Bool { original == nil }
+    @State private var conflict: CustomAgentRule?
+    @State private var confirmingReplace = false
+    let onSave: (CustomAgentRule, CustomAgentRule?) -> CustomAgentRule?
     let onDelete: () -> Void
     @State private var agent: CustomAgentRule
     @State private var result: CustomAgentResult?
@@ -11,8 +14,8 @@ struct CustomAgentEditor: View {
     @State private var confirmingDelete = false
     @Environment(\.dismiss) private var dismiss
 
-    init(agent: CustomAgentRule?, onSave: @escaping (CustomAgentRule) -> Void, onDelete: @escaping () -> Void = {}) {
-        isNew = agent == nil
+    init(agent: CustomAgentRule?, onSave: @escaping (CustomAgentRule, CustomAgentRule?) -> CustomAgentRule?, onDelete: @escaping () -> Void = {}) {
+        original = agent
         self.onSave = onSave
         self.onDelete = onDelete
         _agent = State(initialValue: agent ?? CustomAgentRule(name: "", script: CustomAgentScript.template))
@@ -45,7 +48,7 @@ struct CustomAgentEditor: View {
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }
                     .keyboardShortcut(.cancelAction)
-                Button(isNew ? "Add" : "Save", action: save)
+                Button(isNew ? "Add" : "Save") { save(against: original) }
                     .keyboardShortcut(.defaultAction)
                     .disabled(validated == nil || agent.name.trimmingCharacters(in: .whitespaces).isEmpty)
             }
@@ -53,6 +56,16 @@ struct CustomAgentEditor: View {
         .padding(20)
         .frame(width: 480)
         .onChange(of: agent.script) { _, _ in result = nil }
+        .alert("This script changed while you were editing it.", isPresented: $confirmingReplace, presenting: conflict) { latest in
+            Button("Keep Latest Script") {
+                agent.script = latest.script
+                save(against: latest)
+            }
+            Button("Replace Script", role: .destructive) { save(against: latest) }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text("Choose which script to save. Your name changes will be kept either way.")
+        }
         .confirmationDialog("Delete this agent and its script?", isPresented: $confirmingDelete) {
             Button("Delete", role: .destructive) {
                 onDelete()
@@ -90,12 +103,16 @@ struct CustomAgentEditor: View {
         }
     }
 
-    private func save() {
+    private func save(against baseline: CustomAgentRule?) {
         guard let validated else { return }
         agent.name = validated.name
         agent.script = validated.script
-        onSave(agent)
-        dismiss()
+        if let latest = onSave(agent, baseline) {
+            conflict = latest
+            confirmingReplace = true
+        } else {
+            dismiss()
+        }
     }
 }
 

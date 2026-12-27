@@ -1,12 +1,12 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "#!/bin/sh\n# Exit 0 while the agent is working, or 1 while it is idle.\n# Ceylon runs this every 10 seconds during Auto Awake.\n\n# Example: open, with a session file changed in the last minute.\npgrep -xq my-agent || exit 1\nfind ~/.my-agent/sessions -type f -mtime -60s | grep -q .\n" : {
+    "#!/bin/sh\n# Exit 0 while the agent is working, or 1 while it is idle.\n# Ceylon runs this every 10 seconds during Auto Mode.\n\n# Example: open, with a session file changed in the last minute.\npgrep -axq my-agent || exit 1\nfind ~/.my-agent/sessions -type f -mtime -60s | grep -q .\n" : {
       "localizations" : {
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "#!/bin/sh\n# 에이전트가 작업 중이면 0, 대기 중이면 1로 종료합니다.\n# ‘자동’이 켜져 있는 동안 Ceylon이 10초마다 실행합니다.\n\n# 예: 에이전트가 열려 있고 최근 1분 안에 세션 파일이 변경된 경우\npgrep -xq my-agent || exit 1\nfind ~/.my-agent/sessions -type f -mtime -60s | grep -q .\n"
+            "value" : "#!/bin/sh\n# 에이전트가 작업 중이면 0, 대기 중이면 1로 종료합니다.\n# ‘자동’이 켜져 있는 동안 Ceylon이 10초마다 실행합니다.\n\n# 예: 에이전트가 열려 있고 최근 1분 안에 세션 파일이 변경된 경우\npgrep -axq my-agent || exit 1\nfind ~/.my-agent/sessions -type f -mtime -60s | grep -q .\n"
           }
         }
       }
@@ -203,12 +203,32 @@
         }
       }
     },
+    "Another item already has that name in Applications. It was left in place." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "응용 프로그램 폴더에 같은 이름의 다른 항목이 있어 그대로 두었습니다."
+          }
+        }
+      }
+    },
     "Antigravity’s hooks file has an unsupported format. Existing hooks were left unchanged." : {
       "localizations" : {
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Antigravity의 훅 파일이 지원되지 않는 형식입니다. 기존 훅은 변경하지 않았습니다."
+          }
+        }
+      }
+    },
+    "Applications already contains a newer version of Ceylon. Open that copy instead." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "응용 프로그램 폴더에 더 최신 버전의 Ceylon이 있습니다. 해당 앱을 여세요."
           }
         }
       }
@@ -243,7 +263,7 @@
         }
       }
     },
-    "Auto Awake" : {
+    "Auto Mode" : {
       "localizations" : {
         "ko" : {
           "stringUnit" : {
@@ -253,7 +273,7 @@
         }
       }
     },
-    "Auto Awake keeps the Mac awake while a rule in Auto Awake settings matches." : {
+    "Auto Mode keeps the Mac awake while a rule in Auto Mode settings matches." : {
       "localizations" : {
         "ko" : {
           "stringUnit" : {
@@ -306,6 +326,36 @@
     "Ceylon" : {
       "shouldTranslate" : false
     },
+    "Ceylon %@ needs macOS %@ or later." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ceylon %@에는 macOS %@ 이상이 필요합니다."
+          }
+        }
+      }
+    },
+    "Ceylon can’t update itself from this folder. Move it to Applications, then try again." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 폴더에서는 Ceylon을 업데이트할 수 없습니다. 응용 프로그램 폴더로 옮긴 다음 다시 시도하세요."
+          }
+        }
+      }
+    },
+    "Ceylon couldn’t check for updates. Check your network, then try again." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "업데이트를 확인할 수 없습니다. 네트워크를 확인한 다음 다시 시도하세요."
+          }
+        }
+      }
+    },
     "Ceylon couldn’t connect. Try again." : {
       "localizations" : {
         "ko" : {
@@ -326,6 +376,16 @@
         }
       }
     },
+    "Ceylon couldn’t register the closed-lid helper. Move Ceylon to Applications and try again." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "덮개를 닫은 상태로 사용하기 위한 도우미를 등록하지 못했습니다. Ceylon을 응용 프로그램 폴더로 옮긴 후 다시 시도하세요."
+          }
+        }
+      }
+    },
     "Ceylon couldn’t restore the sleep setting before updating." : {
       "comment" : "Sent by the helper",
       "extractionState" : "manual",
@@ -338,12 +398,52 @@
         }
       }
     },
+    "Ceylon couldn’t verify the copied app. The original was left in place." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "복사된 앱을 확인할 수 없습니다. 원본은 그대로 유지되었습니다."
+          }
+        }
+      }
+    },
     "Ceylon didn’t respond. Check that it’s allowed in Login Items & Extensions." : {
       "localizations" : {
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ceylon이 응답하지 않습니다. ‘로그인 항목 및 확장 프로그램’에서 허용되어 있는지 확인하세요."
+          }
+        }
+      }
+    },
+    "Ceylon is up to date." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "최신 버전입니다."
+          }
+        }
+      }
+    },
+    "Ceylon will reopen, which ends the current session." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ceylon이 다시 열리며 현재 세션이 종료됩니다."
+          }
+        }
+      }
+    },
+    "Ceylon will reopen." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ceylon이 다시 열립니다."
           }
         }
       }
@@ -368,6 +468,26 @@
         }
       }
     },
+    "Check Now" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지금 확인"
+          }
+        }
+      }
+    },
+    "Check for updates automatically" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "자동으로 업데이트 확인"
+          }
+        }
+      }
+    },
     "Checking…" : {
       "localizations" : {
         "ko" : {
@@ -378,12 +498,32 @@
         }
       }
     },
+    "Checks GitHub once a day. Nothing is installed until you choose to update." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "하루에 한 번 GitHub에서 확인합니다. 업데이트를 선택하기 전에는 아무것도 설치하지 않습니다."
+          }
+        }
+      }
+    },
     "Choose a macOS application with a valid app identifier." : {
       "localizations" : {
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "올바른 앱 식별자가 있는 macOS 앱을 선택하세요."
+          }
+        }
+      }
+    },
+    "Choose which script to save. Your name changes will be kept either way." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "저장할 스크립트를 선택하세요. 어느 쪽을 선택해도 변경한 이름은 유지됩니다."
           }
         }
       }
@@ -444,6 +584,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "전원을 연결하여 계속 깨우기"
+          }
+        }
+      }
+    },
+    "Copied" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "복사됨"
+          }
+        }
+      }
+    },
+    "Copy Skill Prompt" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "스킬 프롬프트 복사"
           }
         }
       }
@@ -560,7 +720,7 @@
         }
       }
     },
-    "Ends the manual session when the Mac goes to sleep, so it won’t resume after waking. Auto Awake rules remain enabled. Closing the lid won’t end a session if closed-lid mode prevents sleep." : {
+    "Ends the manual session when the Mac goes to sleep, so it won’t resume after waking. Auto Mode rules remain enabled. Closing the lid won’t end a session if closed-lid mode prevents sleep." : {
       "localizations" : {
         "ko" : {
           "stringUnit" : {
@@ -606,6 +766,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "종료 코드 0은 작업 중, 1은 대기 중입니다."
+          }
+        }
+      }
+    },
+    "Finish editing or close the open dialog, then check for updates again." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "편집을 마치거나 열린 대화상자를 닫은 후 업데이트를 다시 확인하세요."
           }
         }
       }
@@ -670,7 +840,7 @@
         }
       }
     },
-    "In Auto Awake, the delay starts after the last rule stops matching." : {
+    "In Auto Mode, the delay starts after the last rule stops matching." : {
       "localizations" : {
         "ko" : {
           "stringUnit" : {
@@ -710,12 +880,32 @@
         }
       }
     },
+    "Install the skill at “%@” by copying that folder into your personal skills folder. Then ask me which agent Ceylon should detect, and use the skill to add it." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "‘%@’ 폴더를 개인 스킬 폴더에 복사하여 스킬을 설치하세요. 그런 다음 Ceylon이 감지할 에이전트를 저에게 물어보고, 이 스킬을 사용하여 추가하세요."
+          }
+        }
+      }
+    },
     "It will automatically install itself in supported agents on your Mac.\n\nYou may uninstall the plugin in the Advanced settings pane." : {
       "localizations" : {
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mac에 설치되어 있는 에이전트에 자동으로 설치됩니다.\n\n‘고급’ 설정 메뉴에서 플러그인을 삭제할 수 있습니다."
+          }
+        }
+      }
+    },
+    "Keep Latest Script" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "최신 스크립트 유지"
           }
         }
       }
@@ -890,6 +1080,16 @@
         }
       }
     },
+    "Lid protection isn’t ready" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "덮개를 닫을 준비가 되지 않음"
+          }
+        }
+      }
+    },
     "Loading" : {
       "localizations" : {
         "ko" : {
@@ -946,6 +1146,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "추가 동작"
+          }
+        }
+      }
+    },
+    "Move Ceylon to Applications and reopen it before installing the agent plugin." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "에이전트 플러그인을 설치하려면 Ceylon을 응용 프로그램 폴더로 옮긴 후 다시 여세요."
           }
         }
       }
@@ -1070,6 +1280,36 @@
         }
       }
     },
+    "OpenClaw blocks Ceylon. Allow and enable ceylon-activity in OpenClaw’s plugin settings to detect activity." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenClaw가 Ceylon을 차단하고 있습니다. 활동을 감지하려면 OpenClaw 플러그인 설정에서 ceylon-activity를 허용하고 켜세요."
+          }
+        }
+      }
+    },
+    "OpenClaw’s settings file has an unsupported format and was left unchanged." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenClaw의 설정 파일이 지원되지 않는 형식이므로 변경하지 않았습니다."
+          }
+        }
+      }
+    },
+    "Paste it into an agent, such as Codex, to install a skill that writes custom agent scripts and adds them here." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Codex 등의 에이전트에 붙여넣으면 사용자 설정 에이전트 스크립트를 만들어 여기에 추가하는 스킬이 설치됩니다."
+          }
+        }
+      }
+    },
     "Pause at low battery" : {
       "localizations" : {
         "ko" : {
@@ -1086,16 +1326,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "일시 정지 기준:"
-          }
-        }
-      }
-    },
-    "Paused" : {
-      "localizations" : {
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "일시 정지됨"
           }
         }
       }
@@ -1130,7 +1360,7 @@
         }
       }
     },
-    "Pauses manual sessions and Auto Awake at or below the selected battery level while unplugged. Sessions resume on power or above the limit; session timers continue while paused." : {
+    "Pauses manual sessions and Auto Mode at or below the selected battery level while unplugged. Sessions resume on power or above the limit; session timers continue while paused." : {
       "localizations" : {
         "ko" : {
           "stringUnit" : {
@@ -1140,7 +1370,7 @@
         }
       }
     },
-    "Pauses manual sessions and Auto Awake on battery or UPS power. Sessions resume when a power adapter is connected; session timers continue while paused." : {
+    "Pauses manual sessions and Auto Mode on battery or UPS power. Sessions resume when a power adapter is connected; session timers continue while paused." : {
       "localizations" : {
         "ko" : {
           "stringUnit" : {
@@ -1190,12 +1420,12 @@
         }
       }
     },
-    "Quit Ceylon, then drag it into the Applications folder in Finder." : {
+    "Quit the copy of Ceylon in Applications before trying again." : {
       "localizations" : {
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ceylon을 종료한 다음 Finder에서 응용 프로그램 폴더로 드래그하세요."
+            "value" : "응용 프로그램 폴더에서 실행 중인 Ceylon을 종료한 후 다시 시도하세요."
           }
         }
       }
@@ -1256,6 +1486,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "다시 열면 현재 세션이 종료됩니다. ‘나중에’를 선택하면 다음에 Ceylon을 열 때 언어가 변경됩니다."
+          }
+        }
+      }
+    },
+    "Replace Script" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "스크립트 대치"
           }
         }
       }
@@ -1350,7 +1590,7 @@
         }
       }
     },
-    "Set to Auto switches a finished timed session to Auto Awake, which keeps the Mac awake while a rule matches. Go to sleep ends the session so the Mac sleeps normally." : {
+    "Set to Auto switches a finished timed session to Auto Mode, which keeps the Mac awake while a rule matches. Go to sleep ends the session so the Mac sleeps normally." : {
       "localizations" : {
         "ko" : {
           "stringUnit" : {
@@ -1400,7 +1640,7 @@
         }
       }
     },
-    "Shows the remaining time next to the cup during a timed manual session. Hidden for indefinite, Auto Awake, and paused sessions." : {
+    "Shows the remaining time next to the cup during a timed manual session. Hidden for indefinite, Auto Mode, and paused sessions." : {
       "localizations" : {
         "ko" : {
           "stringUnit" : {
@@ -1420,7 +1660,7 @@
         }
       }
     },
-    "Start Auto Awake and watch for matches to its rules." : {
+    "Start Auto Mode and watch for matches to its rules." : {
       "localizations" : {
         "ko" : {
           "stringUnit" : {
@@ -1486,6 +1726,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "실행 중인 에이전트를 감지하려면 에이전트 플러그인이 필요합니다."
+          }
+        }
+      }
+    },
+    "The downloaded update is damaged. Try again later." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다운로드한 업데이트가 손상되었습니다. 나중에 다시 시도하세요."
           }
         }
       }
@@ -1566,6 +1816,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "메뉴에 표시되는 시간입니다. 분 단위 숫자나 ‘1시간 30분’처럼 최대 24시간까지 입력하세요. 진행 중인 타이머는 바뀌지 않습니다."
+          }
+        }
+      }
+    },
+    "The update couldn’t be downloaded. Check your network, then try again." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "업데이트를 다운로드할 수 없습니다. 네트워크를 확인한 다음 다시 시도하세요."
+          }
+        }
+      }
+    },
+    "The update couldn’t be installed. Try again later." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "업데이트를 설치할 수 없습니다. 나중에 다시 시도하세요."
+          }
+        }
+      }
+    },
+    "This script changed while you were editing it." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "편집하는 동안 스크립트가 변경되었습니다."
           }
         }
       }
@@ -1660,12 +1940,82 @@
         }
       }
     },
+    "Update" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "업데이트"
+          }
+        }
+      }
+    },
+    "Update Ceylon to %@." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ceylon을 %@(으)로 업데이트합니다."
+          }
+        }
+      }
+    },
+    "Update Ceylon to %@?" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ceylon을 %@(으)로 업데이트하시겠습니까?"
+          }
+        }
+      }
+    },
+    "Update to %@…" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@(으)로 업데이트…"
+          }
+        }
+      }
+    },
+    "Updates:" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "업데이트:"
+          }
+        }
+      }
+    },
+    "Updating…" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "업데이트 중…"
+          }
+        }
+      }
+    },
     "Use a short script to tell Ceylon when another agent is working." : {
       "localizations" : {
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "짧은 스크립트를 사용하여 다른 에이전트가 작업 중인지 Ceylon에 알립니다."
+          }
+        }
+      }
+    },
+    "Version %@" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "버전 %@"
           }
         }
       }
@@ -1686,6 +2036,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "전원 어댑터 연결 대기 중"
+          }
+        }
+      }
+    },
+    "Waiting for your Mac to cool down." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac이 식을 때까지 기다리는 중입니다."
           }
         }
       }

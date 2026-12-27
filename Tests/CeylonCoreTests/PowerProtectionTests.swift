@@ -24,12 +24,14 @@ final class PowerProtectionTests: XCTestCase {
         }
     }
 
-    func testPowerAdapterOnlyRequiresKnownUnlimitedPowerAndTakesPrecedence() {
+    func testPowerAdapterOnlyRequiresKnownUnlimitedPowerAndLowBatteryTakesPrecedence() {
         let policy = PowerProtectionPolicy(powerAdapterOnly: true, lowBatteryProtectionEnabled: true,
                                            lowBatteryThreshold: .twentyPercent)
         for source in [PowerSourceState.Source.battery, .ups, .unknown] {
-            XCTAssertEqual(policy.pauseReason(for: PowerSourceState(source: source, batteryPercentage: 10)), .powerAdapterRequired)
+            XCTAssertEqual(policy.pauseReason(for: PowerSourceState(source: source, batteryPercentage: 80)), .powerAdapterRequired)
         }
+        XCTAssertEqual(policy.pauseReason(for: PowerSourceState(source: .battery, batteryPercentage: 20)), .lowBattery)
+        XCTAssertEqual(policy.pauseReason(for: PowerSourceState(source: .ups, batteryPercentage: 10)), .powerAdapterRequired)
         XCTAssertNil(policy.pauseReason(for: PowerSourceState(source: .powerAdapter, batteryPercentage: 0)))
     }
 

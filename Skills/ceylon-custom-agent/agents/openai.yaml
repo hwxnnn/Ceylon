@@ -1,0 +1,6 @@
+interface:
+  display_name: "Ceylon"
+  short_description: "Write and add custom agent scripts for Ceylon"
+  icon_small: "./assets/ceylon.png"
+  icon_large: "./assets/ceylon.png"
+  default_prompt: "Use $ceylon-custom-agent to build a custom agent script for MyAgent."

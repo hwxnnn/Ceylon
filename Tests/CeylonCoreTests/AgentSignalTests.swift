@@ -248,7 +248,7 @@ final class AgentSignalTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: root.appendingPathComponent("opencode/plugins/ceylon-activity.js").path))
         XCTAssertTrue(FileManager.default.fileExists(atPath: root.appendingPathComponent("pi/extensions/ceylon-activity.js").path))
         XCTAssertEqual(try Data(contentsOf: cursor.appendingPathExtension("ceylon-backup")), original)
-        XCTAssertEqual(Set(installer.installedTools), Set(AgentIntegrationInstaller.Tool.allCases))
+        XCTAssertEqual(Set(installer.installedTools), [.cursor, .opencode, .pi, .antigravity])
     }
 
     func testInstallerLeavesAgentsThatAreNotInstalledUntouched() throws {
@@ -333,7 +333,7 @@ final class AgentSignalTests: XCTestCase {
         XCTAssertEqual(Set(installer.installedTools), [.opencode, .pi, .antigravity])
         try Data().write(to: cursor)
         try installer.install()
-        XCTAssertEqual(Set(installer.installedTools), Set(AgentIntegrationInstaller.Tool.allCases))
+        XCTAssertEqual(Set(installer.installedTools), [.cursor, .opencode, .pi, .antigravity])
     }
 
     func testHooksAreWrittenThroughSymbolicLinks() throws {
@@ -359,6 +359,92 @@ final class AgentSignalTests: XCTestCase {
                 XCTAssertEqual(try manager.attributesOfItem(atPath: target.path)[.posixPermissions] as? Int, 0o644)
             }
         }
+    }
+
+    func testMalformedHooksAreReportedAndCanBeRemovedOnceRepaired() throws {
+        let root = try directory()
+        for folder in [".cursor", ".gemini/config", ".pi/agent"] {
+            try FileManager.default.createDirectory(at: root.appendingPathComponent(folder), withIntermediateDirectories: true)
+        }
+        XCTAssertFalse(installer(home: root).hasPluginRemnants)
+        try installer(home: root).install()
+        XCTAssertTrue(installer(home: root).hasPluginRemnants)
+        let files = [AgentIntegrationInstaller.Tool.cursor, .antigravity].map(installer(home: root).file)
+        func contents() throws -> [Data] { try files.map { try Data(contentsOf: $0) } }
+        let valid = try contents()
+        for (file, data) in zip(files, valid) { try (data + Data("<<<<<<< HEAD\n".utf8)).write(to: file) }
+        let malformed = try contents()
+        // The second time is after reopening Ceylon.
+        for _ in 1...2 {
+            XCTAssertThrowsError(try installer(home: root).uninstall()) {
+                XCTAssertTrue($0.localizedDescription.contains("Cursor") && $0.localizedDescription.contains("Antigravity"))
+            }
+            XCTAssertEqual(try contents(), malformed)
+            XCTAssertEqual(installer(home: root).installedTools, [])
+            XCTAssertFalse(FileManager.default.fileExists(atPath: installer(home: root).file(for: .pi).path))
+            XCTAssertTrue(installer(home: root).hasPluginRemnants)
+        }
+        for (file, data) in zip(files, valid) { try data.write(to: file) }
+        try installer(home: root).uninstall()
+        XCTAssertFalse(installer(home: root).hasPluginRemnants)
+        XCTAssertFalse(try String(contentsOf: files[0], encoding: .utf8).contains("Ceylon"))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: files[1].path))
+        try installer(home: root).uninstall()
+    }
+
+    func testCeylonHooksInUnexpectedPlacesAreNotSkipped() throws {
+        let installer = installer(home: try directory())
+        for tool in [AgentIntegrationInstaller.Tool.cursor, .antigravity] {
+            try FileManager.default.createDirectory(at: installer.root(for: tool), withIntermediateDirectories: true)
+        }
+        let cursor = installer.file(for: .cursor), antigravity = installer.file(for: .antigravity)
+        let hook = #"{"command":"'/Applications/Ceylon.app/Contents/MacOS/Ceylon' --ceylon-cursor-hook"}"#
+        for text in [#"{"hooks":{"stop":[\#(hook),"note"]}}"#, #"{"hooks":{"stop":\#(hook)}}"#, #"{"hooks":[\#(hook)]}"#, "[\(hook)]",
+                     #"{"hooks":{"stop":[\#(hook)],"sessionEnd":[{"hooks":[\#(hook)]}]}}"#] {
+            try Data(text.utf8).write(to: cursor)
+            XCTAssertTrue(installer.hasPluginRemnants, text)
+            XCTAssertThrowsError(try installer.uninstall(), text) { XCTAssertTrue($0.localizedDescription.contains("Cursor")) }
+            XCTAssertEqual(try String(contentsOf: cursor, encoding: .utf8), text)
+        }
+        try FileManager.default.removeItem(at: cursor)
+        // The whole named hook is Ceylon's, so it can go even if part of it is missing.
+        let part = #"{"PreInvocation":[{"command":"'/Applications/Ceylon.app/Contents/MacOS/Ceylon' --ceylon-antigravity-hook"}]}"#
+        try Data(#"{"mine":{"Stop":[]},"ceylon-activity":\#(part)}"#.utf8).write(to: antigravity)
+        XCTAssertEqual(installer.installedTools, [])
+        XCTAssertTrue(installer.hasPluginRemnants)
+        try installer.uninstall()
+        XCTAssertEqual(try String(contentsOf: antigravity, encoding: .utf8), #"{"mine":{"Stop":[]}}"#)
+        XCTAssertFalse(installer.hasPluginRemnants)
+    }
+
+    func testFilesWithoutAnythingOfCeylonsAreNotRemnants() throws {
+        let installer = installer(home: try directory())
+        for (tool, text) in [(AgentIntegrationInstaller.Tool.cursor, ""), (.cursor, "{ // comment\n}"), (.cursor, "[]"),
+                             (.cursor, #"{"hooks":{"stop":[{"command":"mine"}]},"notes":"Ceylon --ceylon-cursor-hook"}"#),
+                             (.antigravity, "{"), (.antigravity, #"{"ceylon-activity":{"Stop":[{"command":"mine"}]}}"#),
+                             (.opencode, "// Mine"), (.pi, "")] {
+            let file = installer.file(for: tool)
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(text.utf8).write(to: file)
+            XCTAssertFalse(installer.hasPluginRemnants, text)
+            try installer.uninstall()
+            XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), text)
+        }
+    }
+
+    func testAHooksFileThatCannotBeReadIsReported() throws {
+        let manager = FileManager.default
+        let installer = installer(home: try directory())
+        try manager.createDirectory(at: installer.root(for: .cursor), withIntermediateDirectories: true)
+        try installer.install()
+        let cursor = installer.file(for: .cursor)
+        try manager.setAttributes([.posixPermissions: 0o000], ofItemAtPath: cursor.path)
+        try XCTSkipIf(manager.isReadableFile(atPath: cursor.path), "This account can read any file.")
+        XCTAssertTrue(installer.hasPluginRemnants)
+        XCTAssertThrowsError(try installer.uninstall())
+        try manager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: cursor.path)
+        try installer.uninstall()
+        XCTAssertFalse(installer.hasPluginRemnants)
     }
 
     func testHookEditsKeepTheFormattingOfTheFile() throws {

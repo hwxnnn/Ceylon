@@ -29,7 +29,7 @@ enum KeepAwakePauseReason {
 
     var detail: String {
         switch self {
-        case .heatProtection: String(localized: "Paused")
+        case .heatProtection: String(localized: "Waiting for your Mac to cool down.")
         case .lowBattery, .powerAdapterRequired: String(localized: "Connect power to keep awake")
         }
     }
@@ -57,12 +57,13 @@ struct PowerProtectionPolicy {
     var lowBatteryThreshold: LowBatteryThreshold
 
     func pauseReason(for state: PowerSourceState) -> KeepAwakePauseReason? {
-        if powerAdapterOnly && state.source != .powerAdapter { return .powerAdapterRequired }
+        // Checked first, since it's the more urgent of the two.
         if lowBatteryProtectionEnabled, state.source == .battery,
            let percentage = state.batteryPercentage, (0...100).contains(percentage),
            percentage <= lowBatteryThreshold.rawValue {
             return .lowBattery
         }
+        if powerAdapterOnly && state.source != .powerAdapter { return .powerAdapterRequired }
         return nil
     }
 }

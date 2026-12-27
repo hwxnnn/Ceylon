@@ -5,6 +5,7 @@ enum CeylonLauncher {
     static func main() {
         if CommandLine.arguments.contains("--ceylon-cursor-hook") { AgentHook.run(.cursor) }
         else if CommandLine.arguments.contains("--ceylon-antigravity-hook") { AgentHook.run(.antigravity) }
+        else if let status = CustomAgentCommand.run(CommandLine.arguments) { exit(status) }
         else { CeylonApp.main() }
     }
 }
@@ -14,14 +15,14 @@ struct CeylonApp: App {
 
     var body: some Scene {
         MenuBarExtra {
-            AwakeMenu(model: delegate.model)
+            AwakeMenu(model: delegate.model, updater: delegate.updater)
         } label: {
             MenuBarLabel(model: delegate.model)
         }
         .menuBarExtraStyle(.window)
 
         Settings {
-            SettingsView(model: delegate.model)
+            SettingsView(model: delegate.model, updater: delegate.updater)
         }
         .windowResizability(.contentSize)
     }
@@ -31,11 +32,15 @@ struct CeylonApp: App {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Owned here so every quit path, including logout and restart, can restore system state.
     let model = AwakeModel()
+    let updater = Updater()
     private var isTerminating = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
-        DispatchQueue.main.async { ApplicationsFolder.offerMoveIfNeeded() }
+        RunLoop.main.perform { MainActor.assumeIsolated { ApplicationsFolder.offerMoveIfNeeded() } }
+        updater.reportPreviousFailure(to: model)
+        updater.schedule()
+        model.receiveCustomAgents()
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {

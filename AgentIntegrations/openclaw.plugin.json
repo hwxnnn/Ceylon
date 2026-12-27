@@ -1,0 +1,7 @@
+{
+  "id": "ceylon-activity",
+  "name": "Ceylon Activity",
+  "description": "Tells Ceylon when OpenClaw is working, so it can keep the Mac awake. Doesn’t save messages or tool contents.",
+  "activation": { "onStartup": true },
+  "configSchema": { "type": "object", "additionalProperties": false, "properties": {} }
+}

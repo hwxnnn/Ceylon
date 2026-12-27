@@ -2,7 +2,7 @@ import XCTest
 @testable import CeylonCore
 
 final class AutomationTests: XCTestCase {
-    private let now = Date(timeIntervalSince1970: 1_000)
+    private let now = ContinuousClock.now
 
     private func process(_ path: String, arguments: [String] = [], id: Int32 = 20, parent: Int32 = 1) -> RunningProcessInfo {
         RunningProcessInfo(id: id, parentID: parent, executablePath: path, arguments: arguments)
@@ -54,7 +54,7 @@ final class AutomationTests: XCTestCase {
     func testAppServersAndDesktopChildProcessesDoNotCountAsCLI() {
         XCTAssertNil(process("/opt/bin/codex", arguments: ["codex", "-c", "key=value", "app-server"]).codingAgent)
         XCTAssertEqual(process("/opt/bin/codex", arguments: ["codex", "exec", "app-server"]).codingAgent, .codexCLI)
-        var config = AutomationConfiguration()
+        let config = AutomationConfiguration()
         let apps = [RunningApplicationInfo(processID: 10, bundleIdentifier: "com.openai.codex", path: "/Applications/Codex.app")]
         let processes = [
             process("/Applications/Codex.app/Contents/Resources/codex", id: 11, parent: 10),
@@ -75,7 +75,7 @@ final class AutomationTests: XCTestCase {
         ]
         let processes = [process("/opt/bin/codex", id: 21), process("/opt/bin/claude", id: 22), process("/usr/bin/wget", id: 23)]
         let matches = AutomationMatcher.matches(configuration: config, applications: apps, processes: processes, activeAgents: Set(CodingAgent.allCases))
-        XCTAssertEqual(Set(matches.map(\.title)), ["Codex", "Claude Code", "Cursor", "OpenCode", "Antigravity", "Pi", "wget"])
+        XCTAssertEqual(Set(matches.map(\.title)), ["Codex", "Claude Code", "Cursor", "OpenCode", "Antigravity", "Pi", "OpenClaw", "Hermes Agent", "wget"])
     }
 
     func testDesktopAndCLIVariantsShareOneMatchWithoutAVariantLabel() {
@@ -197,13 +197,13 @@ final class AutomationTests: XCTestCase {
         var state = KeepAwakeSession()
         state.setDuration(.automatic, now: now)
         state.updateAutomatic(hasMatch: true, enabled: true, grace: .thirtySeconds, now: now)
-        state.updateAutomatic(hasMatch: false, enabled: true, grace: .thirtySeconds, now: now.addingTimeInterval(10))
-        state.updateAutomatic(hasMatch: false, enabled: true, grace: .thirtySeconds, now: now.addingTimeInterval(20))
-        XCTAssertTrue(state.isAwake(at: now.addingTimeInterval(39)))
-        XCTAssertFalse(state.isAwake(at: now.addingTimeInterval(40)))
-        state.updateAutomatic(hasMatch: true, enabled: true, grace: .thirtySeconds, now: now.addingTimeInterval(35))
+        state.updateAutomatic(hasMatch: false, enabled: true, grace: .thirtySeconds, now: now + .seconds(10))
+        state.updateAutomatic(hasMatch: false, enabled: true, grace: .thirtySeconds, now: now + .seconds(20))
+        XCTAssertTrue(state.isAwake(at: now + .seconds(39)))
+        XCTAssertFalse(state.isAwake(at: now + .seconds(40)))
+        state.updateAutomatic(hasMatch: true, enabled: true, grace: .thirtySeconds, now: now + .seconds(35))
         XCTAssertNil(state.automaticDeadline)
-        XCTAssertTrue(state.isAwake(at: now.addingTimeInterval(100)))
+        XCTAssertTrue(state.isAwake(at: now + .seconds(100)))
     }
 
     func testAutoStaysArmedBetweenMatchesAndUntilEnded() {
@@ -227,7 +227,7 @@ final class AutomationTests: XCTestCase {
     func testChangingDurationReplacesTheCurrentMode() {
         var state = KeepAwakeSession()
         state.setDuration(.fifteenMinutes, now: now)
-        XCTAssertEqual(state.manualDeadline, now.addingTimeInterval(900))
+        XCTAssertEqual(state.manualDeadline, now + .seconds(900))
         state.setDuration(.automatic, now: now)
         XCTAssertNil(state.manualDeadline)
         XCTAssertFalse(state.isAwake(at: now))
@@ -235,7 +235,7 @@ final class AutomationTests: XCTestCase {
         state.setDuration(.fifteenMinutes, now: now)
         state.updateAutomatic(hasMatch: true, enabled: true, grace: .immediately, now: now)
         XCTAssertTrue(state.isAwake(at: now))
-        XCTAssertFalse(state.isAwake(at: now.addingTimeInterval(900)))
+        XCTAssertFalse(state.isAwake(at: now + .seconds(900)))
     }
 
     func testDisablingAllConditionsCancelsGraceAndChangingGraceTakesEffect() {
@@ -243,8 +243,8 @@ final class AutomationTests: XCTestCase {
         state.setDuration(.automatic, now: now)
         state.updateAutomatic(hasMatch: true, enabled: true, grace: .fiveMinutes, now: now)
         state.updateAutomatic(hasMatch: false, enabled: true, grace: .fiveMinutes, now: now)
-        state.updateAutomatic(hasMatch: false, enabled: true, grace: .immediately, now: now.addingTimeInterval(1))
-        XCTAssertFalse(state.isAwake(at: now.addingTimeInterval(1)))
+        state.updateAutomatic(hasMatch: false, enabled: true, grace: .immediately, now: now + .seconds(1))
+        XCTAssertFalse(state.isAwake(at: now + .seconds(1)))
         state.updateAutomatic(hasMatch: true, enabled: true, grace: .fiveMinutes, now: now)
         state.updateAutomatic(hasMatch: false, enabled: false, grace: .fiveMinutes, now: now)
         XCTAssertFalse(state.isAwake(at: now))
@@ -256,7 +256,7 @@ final class AutomationTests: XCTestCase {
             state.setDuration(.automatic, now: now)
             state.updateAutomatic(hasMatch: true, enabled: true, grace: grace, now: now)
             state.updateAutomatic(hasMatch: false, enabled: true, grace: grace, now: now)
-            let released = now.addingTimeInterval(TimeInterval(grace.rawValue))
+            let released = now + .seconds(grace.rawValue)
             XCTAssertFalse(state.isAwake(at: released))
             state.updateAutomatic(hasMatch: false, enabled: true, grace: .fiveMinutes, now: released)
             XCTAssertNil(state.automaticDeadline)
@@ -269,8 +269,8 @@ final class AutomationTests: XCTestCase {
         state.setDuration(.automatic, now: now)
         state.updateAutomatic(hasMatch: true, enabled: true, grace: .thirtySeconds, now: now)
         state.updateAutomatic(hasMatch: false, enabled: true, grace: .thirtySeconds, now: now)
-        state.updateAutomatic(hasMatch: false, enabled: true, grace: .oneMinute, now: now.addingTimeInterval(10))
-        XCTAssertEqual(state.automaticDeadline, now.addingTimeInterval(60))
+        state.updateAutomatic(hasMatch: false, enabled: true, grace: .oneMinute, now: now + .seconds(10))
+        XCTAssertEqual(state.automaticDeadline, now + .seconds(60))
     }
 
     func testKernelArgumentDecoderStopsBeforeEnvironment() {
@@ -385,6 +385,140 @@ final class AutomationTests: XCTestCase {
         let captured = try capture(child)
         XCTAssertTrue(captured.matches(command: "ceylon-test-backup"))
         XCTAssertTrue(captured.matches(command: file.path))
+    }
+
+    private func launched(_ executable: String, as path: String, arguments: [String] = []) -> RunningProcessInfo {
+        var info = process(executable, arguments: arguments)
+        info.launchPath = path
+        return info
+    }
+
+    func testLinksAndLaunchersMatchTheNameTheyWereRunAs() {
+        let tar = launched("/usr/bin/bsdtar", as: "/usr/bin/tar")
+        XCTAssertTrue(tar.matches(command: "tar"))
+        XCTAssertTrue(tar.matches(command: "bsdtar"))
+        XCTAssertFalse(launched("/usr/bin/bsdtar", as: "/usr/bin/bsdtar").matches(command: "tar"))
+        for folder in ["/Applications/Xcode.app/Contents/Developer", "/Library/Developer/CommandLineTools"] {
+            let make = launched("\(folder)/usr/bin/gnumake", as: "\(folder)/usr/bin/make")
+            for rule in ["make", "gnumake", "/usr/bin/make"] { XCTAssertTrue(make.matches(command: rule), rule) }
+            for rule in ["cmake", "/usr/bin/git", "/opt/homebrew/bin/make"] { XCTAssertFalse(make.matches(command: rule), rule) }
+        }
+        let homebrew = launched("/opt/homebrew/Cellar/make/4.4.1/bin/gmake", as: "/opt/homebrew/opt/make/libexec/gnubin/make")
+        XCTAssertTrue(homebrew.matches(command: "make"))
+        XCTAssertFalse(homebrew.matches(command: "/usr/bin/make"))
+    }
+
+    func testFirstArgumentCountsOnlyWhenItNamesACommandInTheSameFolder() {
+        func launchPath(_ path: String, _ arguments: [String]) -> String? {
+            var count = Int32(arguments.count)
+            var data = Data(bytes: &count, count: MemoryLayout<Int32>.size)
+            let padding = String(repeating: "\0", count: 8 - path.utf8.count % 8)
+            data.append(Data((path + padding + arguments.joined(separator: "\0") + "\0/bin/ls=do-not-read\0").utf8))
+            return ProcessSnapshot.launchPath(data)
+        }
+        XCTAssertEqual(launchPath("/usr/bin/tar", ["tar", "-tf", "-"]), "/usr/bin/tar")
+        XCTAssertEqual(launchPath("/bin/bash", ["/bin/sh", "job.sh"]), "/bin/sh")
+        for title in ["make", "/usr/bin/make", "/bin/ceylon-no-such-command", "npm run build", "-sleep", ""] {
+            XCTAssertEqual(launchPath("/bin/sleep", [title, "/bin/ls"]), "/bin/sleep", title)
+        }
+        XCTAssertEqual(launchPath("/bin/sleep", []), "/bin/sleep")
+        XCTAssertNil(ProcessSnapshot.launchPath(Data()))
+    }
+
+    func testNpmMatchesItsTitleButNotTheWordsAfterIt() {
+        let node = "/opt/homebrew/Cellar/node/26.15.1/bin/node"
+        for title in ["npm", "npm run build", "npm install /tmp/wget", "npm run exec"] {
+            let npm = process(node, arguments: [title, "", ""])
+            XCTAssertTrue(npm.matches(command: "npm"), title)
+            for rule in ["npx", "run", "build", "exec", "wget", "/tmp/wget"] { XCTAssertFalse(npm.matches(command: rule), "\(title): \(rule)") }
+        }
+        let npx = process(node, arguments: ["npm exec wget", "", ""])
+        XCTAssertTrue(npx.matches(command: "npx"))
+        // Agents leave tool servers running through npx, which would hold an npm rule all day.
+        XCTAssertFalse(npx.matches(command: "npm"))
+        XCTAssertFalse(npx.matches(command: "wget"))
+        for other in [process("/bin/sleep", arguments: ["npm run build", "9"]), process(node, arguments: ["npm-watch build", ""]),
+                      process(node, arguments: ["node", "/tmp/server.js", "npm"]), process(node, arguments: ["server npm", ""])] {
+            XCTAssertFalse(other.matches(command: "npm"), other.arguments[0])
+        }
+    }
+
+    func testNpmPathMatchesOnlyTheCopyBesideItsNode() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        for name in ["used", "other"] {
+            let folder = directory.appendingPathComponent(name)
+            try FileManager.default.createDirectory(at: folder.appendingPathComponent("bin"), withIntermediateDirectories: true)
+            for command in ["npm", "npx"] {
+                try Data().write(to: folder.appendingPathComponent("\(command)-cli.js"))
+                try FileManager.default.createSymbolicLink(atPath: folder.path + "/bin/\(command)", withDestinationPath: "../\(command)-cli.js")
+            }
+        }
+        for (title, command, sibling) in [("npm run build", "npm", "npx"), ("npm exec build", "npx", "npm")] {
+            let running = launched("/opt/homebrew/Cellar/node/26.15.1/bin/node", as: directory.path + "/used/bin/node", arguments: [title, ""])
+            XCTAssertTrue(running.matches(command: directory.path + "/used/bin/\(command)"), title)
+            XCTAssertTrue(running.matches(command: directory.path + "/used/\(command)-cli.js"), title)
+            XCTAssertFalse(running.matches(command: directory.path + "/used/bin/\(sibling)"), title)
+            XCTAssertFalse(running.matches(command: directory.path + "/other/bin/\(command)"), title)
+        }
+    }
+
+    /// Starts a command that waits for input, then hands over its process once it has settled into its final name.
+    private func withLiveCommand(_ path: String, _ arguments: [String], in directory: URL, until isReady: (RunningProcessInfo) -> Bool,
+                                 check: (RunningProcessInfo) -> Void) throws {
+        let child = Process(), input = Pipe()
+        child.executableURL = URL(fileURLWithPath: path)
+        child.arguments = arguments
+        child.currentDirectoryURL = directory
+        child.environment = ["PATH": (path as NSString).deletingLastPathComponent + ":/usr/bin:/bin", "HOME": directory.path,
+                             "npm_config_update_notifier": "false"]
+        child.standardInput = input
+        child.standardOutput = FileHandle.nullDevice
+        child.standardError = FileHandle.nullDevice
+        try child.run()
+        // Closing the input also ends anything the command started.
+        defer { try? input.fileHandleForWriting.close(); if child.isRunning { child.terminate(); child.waitUntilExit() } }
+        let deadline = Date().addingTimeInterval(10)
+        var found: RunningProcessInfo?
+        repeat {
+            found = try ProcessSnapshot.capture().first { $0.id == child.processIdentifier }
+            if let found, isReady(found) { return check(found) }
+            usleep(20_000)
+        } while Date() < deadline
+        XCTFail("\(path) didn’t settle: \(found?.executablePath ?? "not running")")
+    }
+
+    func testLiveTarAndMakeMatchTheirOwnNames() throws {
+        let directory = FileManager.default.temporaryDirectory
+        for (path, arguments, executable) in [("/usr/bin/tar", ["-tf", "-"], "bsdtar"), ("/usr/bin/make", ["-f", "-"], "gnumake")] {
+            try withLiveCommand(path, arguments, in: directory, until: { $0.executableName == executable }) { running in
+                for rule in [(path as NSString).lastPathComponent, path, executable] { XCTAssertTrue(running.matches(command: rule), rule) }
+                for rule in ["npm", "wget", "/usr/bin/git"] { XCTAssertFalse(running.matches(command: rule), rule) }
+            }
+        }
+        let rules = ["tar", "make", "npm", "/usr/bin/tar", "/usr/bin/make"]
+        try withLiveCommand("/bin/sh", ["-c", "read line"] + rules, in: directory, until: { $0.arguments.last == rules.last }) { running in
+            for rule in rules { XCTAssertFalse(running.matches(command: rule), rule) }
+        }
+    }
+
+    func testLiveNpmMatchesAfterReplacingItsArguments() throws {
+        let folders = (ProcessInfo.processInfo.environment["PATH"] ?? "").split(separator: ":").map(String.init) + ["/opt/homebrew/bin", "/usr/local/bin"]
+        guard let folder = folders.first(where: { folder in
+            ["npm", "npx", "node"].allSatisfy { FileManager.default.isExecutableFile(atPath: "\(folder)/\($0)") }
+        }) else { throw XCTSkip("npm isn’t installed.") }
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try Data(#"{"scripts":{"wget":"read line"}}"#.utf8).write(to: directory.appendingPathComponent("package.json"))
+        try withLiveCommand("\(folder)/npm", ["run", "wget"], in: directory, until: { $0.arguments.first == "npm run wget" }) { running in
+            for rule in ["npm", "\(folder)/npm"] { XCTAssertTrue(running.matches(command: rule), rule) }
+            for rule in ["npx", "run", "wget", "/usr/bin/npm"] { XCTAssertFalse(running.matches(command: rule), rule) }
+        }
+        try withLiveCommand("\(folder)/npx", ["-c", "read line"], in: directory, until: { $0.arguments.first == "npm exec" }) { running in
+            for rule in ["npx", "\(folder)/npx"] { XCTAssertTrue(running.matches(command: rule), rule) }
+            for rule in ["npm", "\(folder)/npm", "exec"] { XCTAssertFalse(running.matches(command: rule), rule) }
+        }
     }
 
     func testDenoBunAndNodeWatchScriptsMatch() {

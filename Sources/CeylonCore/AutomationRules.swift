@@ -2,7 +2,7 @@ import Foundation
 
 /// A built-in agent, covering its desktop and CLI variants. Settings turns detection on or off per product.
 enum AgentProduct: String, Codable, CaseIterable, Identifiable {
-    case codex, claudeCode, cursor, openCode, antigravity, pi
+    case codex, claudeCode, cursor, antigravity, openCode, pi, openClaw, hermes
 
     var id: String { rawValue }
     var title: String {
@@ -13,6 +13,8 @@ enum AgentProduct: String, Codable, CaseIterable, Identifiable {
         case .openCode: "OpenCode"
         case .antigravity: "Antigravity"
         case .pi: "Pi"
+        case .openClaw: "OpenClaw"
+        case .hermes: "Hermes Agent"
         }
     }
 
@@ -28,6 +30,8 @@ enum AgentProduct: String, Codable, CaseIterable, Identifiable {
         case .openCode: ["opencode"]
         case .antigravity: ["agy", "antigravity"]
         case .pi: ["pi"]
+        case .openClaw: ["openclaw"]
+        case .hermes: ["hermes"]
         }
     }
 
@@ -36,6 +40,8 @@ enum AgentProduct: String, Codable, CaseIterable, Identifiable {
         switch self {
         case .cursor: ["Cursor.app"]
         case .antigravity: ["Antigravity.app", "Antigravity IDE.app"]
+        case .openClaw: ["OpenClaw.app"]
+        case .hermes: ["Hermes Agent.app"]
         case .codex, .claudeCode, .openCode, .pi: []
         }
     }
@@ -43,8 +49,8 @@ enum AgentProduct: String, Codable, CaseIterable, Identifiable {
 
 enum CodingAgent: String, Codable, CaseIterable, Identifiable {
     case codexDesktop, codexCLI, claudeDesktop, claudeCLI
-    case cursorDesktop, cursorCLI, opencodeDesktop, opencodeCLI, piCLI
-    case antigravityDesktop, antigravityCLI
+    case cursorDesktop, cursorCLI, antigravityDesktop, antigravityCLI
+    case opencodeDesktop, opencodeCLI, piCLI, openClaw, hermes
 
     var id: String { rawValue }
 
@@ -56,6 +62,8 @@ enum CodingAgent: String, Codable, CaseIterable, Identifiable {
         case .opencodeDesktop, .opencodeCLI: .openCode
         case .piCLI: .pi
         case .antigravityDesktop, .antigravityCLI: .antigravity
+        case .openClaw: .openClaw
+        case .hermes: .hermes
         }
     }
 
@@ -70,6 +78,8 @@ enum CodingAgent: String, Codable, CaseIterable, Identifiable {
         case .cursorDesktop: ["com.todesktop.230313mzl4w4u92"]
         case .opencodeDesktop: ["ai.opencode.desktop", "ai.opencode.desktop.dev"]
         case .antigravityDesktop: ["com.google.antigravity"]
+        case .openClaw: ["ai.openclaw.mac"]
+        case .hermes: ["com.nousresearch.hermes-bundled", "com.nousresearch.hermes"]
         case .codexCLI, .claudeCLI, .cursorCLI, .opencodeCLI, .piCLI, .antigravityCLI: []
         }
     }
@@ -173,8 +183,11 @@ struct RunningProcessInfo {
     var executablePath: String
     var arguments: [String]
     var workingDirectory: String?
+    /// The path it was run as, which can be a link or launcher with another name. macOS hides it for other users' processes.
+    var launchPath: String?
 
     var executableName: String { (executablePath as NSString).lastPathComponent }
+    private var launchName: String { ((launchPath ?? executablePath) as NSString).lastPathComponent }
 
     static func needsArguments(executableName name: String) -> Bool {
         interpreters.contains(name) || name.hasPrefix("python3.") ||
@@ -272,10 +285,33 @@ struct RunningProcessInfo {
         return arguments[index]
     }
 
+    /// Apple's developer commands in /usr/bin, such as make, run the copy in Xcode or the Command Line Tools.
+    private func isDeveloperTool(at path: String) -> Bool {
+        path == "/usr/bin/\(launchName)" &&
+            (executablePath.contains("/Contents/Developer/usr/bin/") ||
+             executablePath.hasPrefix("/Library/Developer/CommandLineTools/usr/bin/")) &&
+            FileManager.default.isExecutableFile(atPath: path)
+    }
+
+    /// npm replaces its arguments with a title such as "npm run build". Later words can name anything.
+    /// npx becomes "npm exec" and can keep an agent's tools running all day, so that title doesn't count as npm.
+    private var npmCommand: String? {
+        guard executableName == "node", let title = arguments.first?.split(separator: " "), title.first == "npm" else { return nil }
+        return title.dropFirst().first == "exec" ? "npx" : "npm"
+    }
+
+    /// The title leaves out npm's folder, so look for the copy beside its Node.
+    private func isNpm(at canonicalPath: String) -> Bool {
+        guard let npmCommand else { return false }
+        let node = launchPath.flatMap { $0.hasPrefix("/") ? $0 : nil } ?? executablePath
+        let folder = (node as NSString).deletingLastPathComponent as NSString
+        return Self.canonicalPath(folder.appendingPathComponent(npmCommand)) == canonicalPath
+    }
+
     func matches(command: String) -> Bool {
         if command.hasPrefix("/") {
             let expected = Self.canonicalPath(command)
-            if Self.canonicalPath(executablePath) == expected { return true }
+            if Self.canonicalPath(executablePath) == expected || isDeveloperTool(at: command) || isNpm(at: expected) { return true }
             guard let scriptPath else { return false }
             if scriptPath.hasPrefix("/") { return Self.canonicalPath(scriptPath) == expected }
             guard let workingDirectory else { return false }
@@ -283,7 +319,8 @@ struct RunningProcessInfo {
         }
         // A framework build's own executable is always "Python"; its first argument keeps the name that was run.
         if executableName == "Python", arguments.first.map({ ($0 as NSString).lastPathComponent == command }) == true { return true }
-        return executableName == command || moduleName == command || scriptPath.map { ($0 as NSString).lastPathComponent == command } == true
+        return executableName == command || launchName == command || npmCommand == command || moduleName == command ||
+            scriptPath.map { ($0 as NSString).lastPathComponent == command } == true
     }
 
     var codingAgent: CodingAgent? {
@@ -316,6 +353,12 @@ struct RunningProcessInfo {
             (["cli.js", "pi"].contains(scriptName ?? "") &&
              (script?.contains("/@earendil-works/pi-coding-agent/") == true || script?.contains("/@mariozechner/pi-coding-agent/") == true)) {
             return .piCLI
+        }
+        // OpenClaw's commands rename their process as Pi does. Its Gateway keeps Node's or, inside its app, Bun's.
+        if executableName == "openclaw" || scriptName == "openclaw" || scriptName == "openclaw.mjs" ||
+            (["node", "bun"].contains(executableName) && arguments.first == "openclaw") ||
+            script?.hasSuffix("/openclaw/dist/index.js") == true || script?.hasSuffix("/openclaw/dist/entry.js") == true {
+            return .openClaw
         }
         guard codex || claude else { return nil }
 

@@ -38,7 +38,7 @@ enum AgentHook {
                   let id = payload["conversationId"] as? String else { return }
             event = name; working = state; session = id
         }
-        guard let processes = try? ProcessSnapshot.capture() else { return }
+        guard let processes = try? ProcessSnapshot.capture(includingLaunchPaths: false) else { return }
         let owners = Dictionary(processes.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         var current = getppid()
         var owner: RunningProcessInfo?

@@ -9,6 +9,7 @@ struct AwakeMenu: View {
     private static let actionDiameter: CGFloat = 36
 
     @ObservedObject var model: AwakeModel
+    @ObservedObject var updater: Updater
     @Environment(\.openSettings) private var openSettings
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isPanelOpen = true
@@ -33,8 +34,11 @@ struct AwakeMenu: View {
             durationControl
                 .disabled(!model.hasActiveSession)
                 .padding(.top, 12)
-            if let error = model.errorMessage {
-                Button(action: showSettings) {
+            if let error = model.errorMessage ?? updateError {
+                Button {
+                    updater.isReviewingFailure = model.errorMessage == nil && updateError != nil
+                    showSettings()
+                } label: {
                     Label("Review issue…", systemImage: "exclamationmark.triangle")
                         .font(.callout)
                 }
@@ -51,6 +55,7 @@ struct AwakeMenu: View {
         .foregroundStyle(.primary)
         .animation(settle, value: model.hasActiveSession)
         .animation(settle, value: model.errorMessage)
+        .disabled(model.isShuttingDown)
         .background(PanelFade(isPanelOpen: $isPanelOpen))
         .transaction { transaction in
             if reduceMotion {
@@ -60,11 +65,26 @@ struct AwakeMenu: View {
         }
     }
 
+    private var updateError: String? {
+        if case .failed(let message) = updater.state { return message }
+        return nil
+    }
+
     private var header: some View {
         HStack {
             Text("Ceylon")
                 .font(.headline)
             Spacer()
+            if case .installing = updater.state {
+                ProgressView()
+                    .controlSize(.small)
+                    .accessibilityLabel("Updating…")
+                    .help("Updating…")
+            } else if let release = updater.available {
+                UpdateButton(model: model, updater: updater, release: release, compact: true)
+                    .controlSize(.small)
+                    .help("Update Ceylon to \(release.version.description).")
+            }
             Menu {
                 Button("Settings…", systemImage: "gearshape", action: showSettings)
                     .keyboardShortcut(",", modifiers: [.command])
@@ -104,7 +124,7 @@ struct AwakeMenu: View {
                     .accessibilityLabel(sessionAccessibilityLabel(at: now))
                     // Lets the stack below move the line without the roll's faster timing.
                     .geometryGroup()
-                if model.isAutoSession && model.isAwake && !model.automaticMatches.isEmpty && model.pauseReason == nil {
+                if showsMatchList {
                     MarqueeText(key: sessionDetail ?? "", animates: !reduceMotion && isPanelOpen) { matchList }
                         .font(.callout)
                         .foregroundStyle(.secondary)
@@ -155,7 +175,7 @@ struct AwakeMenu: View {
             }
         }
         .frame(width: Self.panelWidth - 2 * Self.panelInset)
-        .help("Auto Awake keeps the Mac awake while a rule in Auto Awake settings matches.")
+        .help("Auto Mode keeps the Mac awake while a rule in Auto Mode settings matches.")
     }
 
     private var isCountingDown: Bool {
@@ -178,9 +198,14 @@ struct AwakeMenu: View {
         return model.isAwake ? String(localized: "Awake") : String(localized: "Sleep allowed")
     }
 
+    private var showsMatchList: Bool {
+        model.isAutoSession && model.isAwake && !model.automaticMatches.isEmpty &&
+            model.pauseReason == nil && !model.showsLidWarning
+    }
+
     private var sessionDetail: String? {
         if let reason = model.pauseReason { return reason.detail }
-        if model.showsLidWarning { return String(localized: "Loading") }
+        if model.showsLidWarning { return String(localized: "Lid protection isn’t ready") }
         if model.isWaitingForMatch { return nil }
         if model.isAutoSession { return automaticDetail }
         if model.isAwake && model.isManuallyAwake {
@@ -201,7 +226,7 @@ struct AwakeMenu: View {
     }
 
     private var automaticDetail: String {
-        if model.isAwake, !model.automaticMatches.isEmpty {
+        if showsMatchList {
             return orderedMatches.map(\.title).joined(separator: ", ")
         }
         return model.automationStatus
@@ -234,7 +259,7 @@ struct AwakeMenu: View {
     private var sessionActionHelp: String {
         if model.hasActiveSession { return String(localized: "End this session.") }
         if let reason = model.pauseReason { return reason.startHelp }
-        if model.duration == .automatic { return String(localized: "Start Auto Awake and watch for matches to its rules.") }
+        if model.duration == .automatic { return String(localized: "Start Auto Mode and watch for matches to its rules.") }
         return String(localized: "Start with the saved duration (\(model.duration.title.lowercased())).")
     }
 

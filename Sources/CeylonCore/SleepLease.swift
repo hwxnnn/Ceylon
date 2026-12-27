@@ -1,6 +1,7 @@
 import Foundation
 
 protocol SleepSettings: AnyObject {
+    /// Throws when the setting can't be read, so a lease never saves a guess as the original.
     func isSleepDisabled() throws -> Bool
     func setSleepDisabled(_ disabled: Bool) throws
 }
@@ -9,6 +10,34 @@ protocol SleepJournal: AnyObject {
     func load() throws -> Bool?
     func save(original: Bool) throws
     func clear() throws
+}
+
+/// Reads the system-wide sleep setting from the output of `pmset -g`.
+enum PmsetOutput {
+    /// macOS leaves SleepDisabled out until something sets it, and sleep is allowed until then.
+    /// Nil means the output is malformed or cut short, so the setting is unknown.
+    static func isSleepDisabled(in output: String) -> Bool? {
+        let lines = output.split(separator: "\n")
+        let reported = lines.map { $0.split(whereSeparator: \.isWhitespace) }
+            .filter { $0.first?.hasPrefix("SleepDisabled") == true }
+        if !reported.isEmpty {
+            guard reported.count == 1 else { return nil }
+            switch reported[0] {
+            case ["SleepDisabled", "0"]: return false
+            case ["SleepDisabled", "1"]: return true
+            default: return nil
+            }
+        }
+        // System-wide preferences precede the active settings. Require a recognizable
+        // active setting before treating an omitted override as the macOS default.
+        guard let heading = lines.firstIndex(of: "Currently in use:") else { return nil }
+        for line in lines.suffix(from: heading + 1) {
+            let fields = line.split(whereSeparator: \.isWhitespace)
+            if fields.count >= 2, ["sleep", "displaysleep", "disksleep", "standby"].contains(fields[0]),
+               UInt(fields[1]) != nil { return false }
+        }
+        return nil
+    }
 }
 
 /// A renewable lease bounds the system-wide override even if the app disappears.

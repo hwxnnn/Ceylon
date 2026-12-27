@@ -5,7 +5,7 @@ layout:
   settings-width: "540pt"
   general-height: "276pt"
   auto-awake-height: "676pt"
-  advanced-height: "406pt"
+  advanced-height: "486pt"
   menu-width: "320pt"
   menu-inset: "16pt"
   menu-gap: "16pt"
@@ -24,7 +24,7 @@ On macOS 26 and later, the menu's round button and duration picker use the syste
 
 ## Settings
 
-Three tabs with icons above labels: **General**, **Auto Awake**, and **Advanced**. Each is 540 points wide; heights are 276, 676, and 406 points. Always call the feature Auto Awake. Only the duration picker shortens it to Auto.
+Three tabs with icons above labels: **General**, **Auto Mode**, and **Advanced**. Each is 540 points wide; heights are 276, 676, and 486 points. Always call the feature Auto Mode. Only the duration picker shortens it to Auto.
 
 Put explanations in tooltips. Show errors, approvals, and pause messages only when they apply. Don't add a display selector, source editor, or temperature readout.
 
@@ -34,13 +34,14 @@ Put explanations in tooltips. Show errors, approvals, and pause messages only wh
 - Rows: Startup, While awake, Timer buttons, and Keep unlocked. Timer buttons has four fields for the menu's times, saved on Return or when they lose focus, with inline validation.
 - Closed-lid mode and its helper approval belong here.
 
-### Auto Awake
+### Auto Mode
 
 - Apps, Agents, and Commands each get a GroupBox with its own checkbox. Turning one off disables its editor but keeps its rules.
 - Apps and Commands use bordered, selectable 72-point lists with a checkbox per rule, and Add and Remove below.
 - Commands also has a text field with Return-to-add and inline validation.
 - Agents shows a three-column grid of checkboxes: the built-in agents installed on this Mac, then every custom one. Uninstalled agents are hidden and keep their saved choice. Each custom agent has a pencil that opens its editor, replaced by a yellow warning with the reason in its tooltip if its script fails.
 - Add Custom Agent… opens a 480-point sheet with a name, a monospaced script editor, Test with its result beside it, and Cancel and Add. Editing shows Save, plus Delete… with a confirmation.
+- Copy Skill Prompt sits beside Add Custom Agent…. It says Copied for a moment without changing width.
 - Agent detection needs the plugin. Until it's installed, Agents shows only a centered sparkles symbol, one line saying the plugin is required, and a prominent Install Plugin… button with a short confirmation. The agents and their saved choices appear once it's installed. Advanced can uninstall it.
 - Name running agents by product only, such as “Codex”, never desktop or CLI.
 - The release delay comes last.
@@ -54,9 +55,10 @@ Uses the same grid as General:
 - **Sessions:** end manual sessions on sleep, and what happens when a countdown ends.
 - **Menu bar:** optional remaining time beside the cup, matching the More menu toggle.
 - **Language:** System Default, English, or 한국어. If the choice needs a relaunch, a confirmation offers Reopen Now or Later.
+- **Updates:** a checkbox for automatic checks, then Check Now with the version or result beside it. Check Now becomes Update to 1.1… when there is a newer version.
 - **Uninstall:** Uninstall Agent Plugin, and Remove Ceylon’s Components…, with a destructive confirmation, then an offer to quit.
 
-New options start off. The one exception is that closed-lid mode also turns on Heat Protection.
+New options start off. The exceptions are automatic update checks, which start on, and closed-lid mode, which also turns on Heat Protection.
 
 ## Menu bar panel
 
@@ -65,10 +67,10 @@ Use `MenuBarExtra` with the native window style, which supplies the material and
 ### Layout
 
 - 320 points wide, with 16-point side insets and a 14-point bottom inset.
-- Header: “Ceylon” in the system headline style, with Settings, a Show Remaining Time in Menu Bar toggle, and Quit in the More menu. The More glyph lines up with the trailing inset.
+- Header: “Ceylon” in the system headline style, with Settings, a Show Remaining Time in Menu Bar toggle, and Quit in the More menu. The More glyph lines up with the trailing inset. A small Update button appears before it only when there is a newer version, and a spinner replaces it during the update.
 - Session row: status on the left, and a 36-point round button on the right with a play (start) or stop (end) symbol. It brightens on hover and press; its name and shortcut stay available to VoiceOver and the tooltip. It always reserves 48 points so the layout doesn't jump.
 - Timed sessions show tabular digits and the end time.
-- A picker always offers Auto, four times (15m, 30m, 1h, and 2h until the user changes them), and infinity. Times are labeled in whole hours or in minutes. It is a 30-point glass capsule with a pill that slides to the selected time and follows a press-and-drag. While held or moving, the pill lifts into slightly larger glass under the labels, then settles flat. With Reduce Motion on, it stays flat. The selected label scales up from 12 points regular to 13 semibold and turns the system blue as the pill arrives. Before macOS 26 it is a native segmented control. It is greyed out when no session is on, with no pill and every label alike, and stays usable during a pause. Pressing the selected time again restarts its countdown.
+- A picker always offers Auto, four times (10m, 30m, 1h, and 2h until the user changes them), and infinity. Times are labeled in whole hours or in minutes. It is a 30-point glass capsule with a pill that slides to the selected time and follows a press-and-drag. While held or moving, the pill lifts into slightly larger glass under the labels, then settles flat. With Reduce Motion on, it stays flat. The selected label scales up from 12 points regular to 13 semibold and turns the system blue as the pill arrives. Before macOS 26 it is a native segmented control. It is greyed out when no session is on, with no pill and every label alike, and stays usable during a pause. Pressing the selected time again restarts its countdown.
 - Errors show Review issue, with details in its tooltip.
 - Keep Command-K, Command-comma, and Command-Q.
 
@@ -83,10 +85,10 @@ Use `MenuBarExtra` with the native window style, which supplies the material and
 ### Behavior
 
 - Start uses the last chosen duration, even after a relaunch.
-- Auto Awake shows Awake with what matched below it, or just Waiting while nothing matches. It runs until End or another duration is chosen, and allows sleep once the last match ends and the delay passes.
-- Heat, battery, and adapter protection can pause any session without moving its deadline. The menu explains why and still lets you end the session. Heat takes priority if several apply.
-- The menu bar countdown is hidden during pauses and for unlimited or Auto Awake sessions.
-- When a countdown ends, either allow sleep (Go to sleep) or switch to Auto Awake (Set to Auto).
+- Auto Mode shows Awake with what matched below it, or just Waiting while nothing matches. It runs until End or another duration is chosen, and allows sleep once the last match ends and the delay passes.
+- Heat, battery, and adapter protection can pause any session without moving its deadline. The menu explains why and still lets you end the session. If several apply, heat comes first, then low battery, then the adapter.
+- The menu bar countdown is hidden during pauses and for unlimited or Auto Mode sessions.
+- When a countdown ends, either allow sleep (Go to sleep) or switch to Auto Mode (Set to Auto).
 
 ## Artwork
 
@@ -98,6 +100,6 @@ The native source and window captures define the UI. Browser previews are histor
 
 - `Tools/RenderSettings.swift`: every tab in light and dark, with empty, populated, and paused states, plus toolbar navigation and sizing.
 - `Tools/RenderMenu.swift`: every menu state, including pauses and errors.
-- `Tools/VerifyAdvancedSettings.swift`: pausing and resuming, timers, Auto Awake, simulated sleep, saved preferences, and the countdown.
+- `Tools/VerifyAdvancedSettings.swift`: pausing and resuming, timers, Auto Mode, simulated sleep, saved preferences, and the countdown.
 
 By hand, check that Settings opens, and try focus, checkboxes, adding and removing rules, and keyboard shortcuts.

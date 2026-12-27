@@ -23,9 +23,9 @@ final class AutomaticActivityMonitor {
     private var activity: NSObjectProtocol?
     private let agentActivity = AgentActivityDetector()
     private let customAgents: CustomAgentMonitor
-    private let capture: @Sendable () throws -> [RunningProcessInfo]
+    private let capture: (@Sendable () throws -> [RunningProcessInfo])?
 
-    init(capture: @escaping @Sendable () throws -> [RunningProcessInfo] = { try ProcessSnapshot.capture() },
+    init(capture: (@Sendable () throws -> [RunningProcessInfo])? = nil,
          customAgents: CustomAgentMonitor? = nil) {
         self.capture = capture
         self.customAgents = customAgents ?? CustomAgentMonitor()
@@ -57,7 +57,7 @@ final class AutomaticActivityMonitor {
         if observes, activity == nil {
             // Keep observation responsive without preventing system idle sleep.
             activity = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep,
-                                                             reason: "Watch Auto Awake rules")
+                                                             reason: "Watch Auto Mode rules")
         } else if !observes {
             endActivity()
         }
@@ -109,8 +109,10 @@ final class AutomaticActivityMonitor {
         queue.async { [weak self, capture] in
             var processes: [RunningProcessInfo] = []
             var scanError: Error?
-            do { processes = try capture() }
-            catch { scanError = error }
+            do {
+                let commands = configuration.commandsEnabled && configuration.commands.contains(where: \.isEnabled)
+                processes = try capture?() ?? ProcessSnapshot.capture(includingLaunchPaths: commands)
+            } catch { scanError = error }
             let agents = !configuration.enabledAgents.isEmpty && scanError == nil
                 ? detector.activeAgents(processes: processes, applications: applications,
                                         products: configuration.enabledAgents) : []

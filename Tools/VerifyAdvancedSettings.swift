@@ -58,6 +58,11 @@ struct VerifyAdvancedSettings {
         refreshPower()
         try require(!model.isAwake && model.pauseReason == .powerAdapterRequired, "Adapter-only operation allowed battery use.")
         try checkAssertions(awake: false, display: false)
+        power = PowerSourceState(source: .battery, batteryPercentage: 20)
+        refreshPower()
+        try require(!model.isAwake && model.pauseReason == .lowBattery, "Adapter-only operation hid the low battery.")
+        power = PowerSourceState(source: .battery, batteryPercentage: 90)
+        refreshPower()
         model.heatProtectionEnabled = true
         thermal = .serious
         refreshPower()

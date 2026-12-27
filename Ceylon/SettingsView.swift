@@ -3,14 +3,16 @@ import ServiceManagement
 
 struct SettingsView: View {
     @ObservedObject var model: AwakeModel
+    @ObservedObject var updater: Updater
     @State private var selectedTab: SettingsTab
     @State private var confirmingRemoval = false
     @State private var removalFinished = false
     @State private var isRemoving = false
     @State private var confirmingRelaunch = false
 
-    init(model: AwakeModel, selectedTab: SettingsTab = .general) {
+    init(model: AwakeModel, updater: Updater, selectedTab: SettingsTab = .general) {
         self.model = model
+        self.updater = updater
         _selectedTab = State(initialValue: selectedTab)
     }
 
@@ -25,7 +27,13 @@ struct SettingsView: View {
             }
         }
         .frame(width: 540, height: selectedTab.contentHeight)
+        .disabled(model.isShuttingDown)
         .onAppear { model.refreshServices() }
+        .onChange(of: updater.isReviewingFailure, initial: true) { _, reviewing in
+            guard reviewing else { return }
+            selectedTab = .advanced
+            updater.isReviewingFailure = false
+        }
     }
 
     private func settingsPane<Content: View>(@ViewBuilder content: () -> Content) -> some View {
@@ -68,7 +76,7 @@ struct SettingsView: View {
                 Text("Battery:")
                 VStack(alignment: .leading, spacing: 12) {
                     Toggle("Pause at low battery", isOn: $model.lowBatteryProtectionEnabled)
-                        .help("Pauses manual sessions and Auto Awake at or below the selected battery level while unplugged. Sessions resume on power or above the limit; session timers continue while paused.")
+                        .help("Pauses manual sessions and Auto Mode at or below the selected battery level while unplugged. Sessions resume on power or above the limit; session timers continue while paused.")
                     HStack(spacing: 8) {
                         Text("Pause at:")
                         Picker("Low battery limit", selection: $model.lowBatteryThreshold) {
@@ -82,7 +90,7 @@ struct SettingsView: View {
                     .padding(.leading, 18)
                     .disabled(!model.lowBatteryProtectionEnabled)
                     Toggle("Only keep awake on power adapter", isOn: $model.powerAdapterOnly)
-                        .help("Pauses manual sessions and Auto Awake on battery or UPS power. Sessions resume when a power adapter is connected; session timers continue while paused.")
+                        .help("Pauses manual sessions and Auto Mode on battery or UPS power. Sessions resume when a power adapter is connected; session timers continue while paused.")
                     if let reason = model.pauseReason, reason != .heatProtection {
                         Text(reason.automationStatus)
                             .foregroundStyle(.secondary)
@@ -93,7 +101,7 @@ struct SettingsView: View {
                 Text("Sessions:")
                 VStack(alignment: .leading, spacing: 12) {
                     Toggle("End manual sessions when Mac sleeps", isOn: $model.endSessionOnSleep)
-                        .help("Ends the manual session when the Mac goes to sleep, so it won’t resume after waking. Auto Awake rules remain enabled. Closing the lid won’t end a session if closed-lid mode prevents sleep.")
+                        .help("Ends the manual session when the Mac goes to sleep, so it won’t resume after waking. Auto Mode rules remain enabled. Closing the lid won’t end a session if closed-lid mode prevents sleep.")
                     HStack(spacing: 8) {
                         Text("When countdown ends:")
                         Picker("When countdown ends", selection: $model.countdownEndAction) {
@@ -104,13 +112,13 @@ struct SettingsView: View {
                         .labelsHidden()
                         .fixedSize()
                     }
-                    .help("Set to Auto switches a finished timed session to Auto Awake, which keeps the Mac awake while a rule matches. Go to sleep ends the session so the Mac sleeps normally.")
+                    .help("Set to Auto switches a finished timed session to Auto Mode, which keeps the Mac awake while a rule matches. Go to sleep ends the session so the Mac sleeps normally.")
                 }
             }
             GridRow(alignment: .firstTextBaseline) {
                 Text("Menu bar:")
                 Toggle("Show remaining time", isOn: $model.showMenuBarCountdown)
-                    .help("Shows the remaining time next to the cup during a timed manual session. Hidden for indefinite, Auto Awake, and paused sessions.")
+                    .help("Shows the remaining time next to the cup during a timed manual session. Hidden for indefinite, Auto Mode, and paused sessions.")
             }
             GridRow(alignment: .firstTextBaseline) {
                 Text("Language:")
@@ -141,10 +149,27 @@ struct SettingsView: View {
                 }
             }
             GridRow(alignment: .firstTextBaseline) {
+                Text("Updates:")
+                VStack(alignment: .leading, spacing: 12) {
+                    Toggle("Check for updates automatically", isOn: $updater.checksAutomatically)
+                        .help("Checks GitHub once a day. Nothing is installed until you choose to update.")
+                    HStack(spacing: 8) {
+                        if let release = updater.available {
+                            UpdateButton(model: model, updater: updater, release: release, compact: false)
+                        } else {
+                            Button("Check Now") { Task { await updater.check() } }
+                                .disabled(updater.isBusy)
+                        }
+                        updateStatus
+                    }
+                }
+                .frame(width: 340, alignment: .leading)
+            }
+            GridRow(alignment: .firstTextBaseline) {
                 Text("Uninstall:")
                 HStack(spacing: 8) {
                     Button("Uninstall Agent Plugin") { model.removePlugin() }
-                        .disabled(isRemoving || !model.isPluginInstalled)
+                        .disabled(isRemoving || !model.canRemovePlugin)
                         .help("Turns off agent detection and removes only what the plugin added to your agents.")
                     Button("Remove Ceylon’s Components…") { confirmingRemoval = true }
                         .disabled(isRemoving)
@@ -171,6 +196,22 @@ struct SettingsView: View {
             Button("Keep Open", role: .cancel) {}
         } message: {
             Text("Quit Ceylon and move it to the Trash to finish uninstalling.")
+        }
+    }
+
+    @ViewBuilder private var updateStatus: some View {
+        switch updater.state {
+        case .idle, .available:
+            if let version = updater.currentVersion {
+                Text("Version \(version.description)").foregroundStyle(.secondary)
+            }
+        case .checking: Text("Checking…").foregroundStyle(.secondary)
+        case .upToDate: Text("Ceylon is up to date.").foregroundStyle(.secondary)
+        case .installing: Text("Updating…").foregroundStyle(.secondary)
+        case .failed(let message):
+            Text(message)
+                .foregroundStyle(.red)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -212,6 +253,28 @@ struct SettingsView: View {
         }
         .toggleStyle(.checkbox)
         .frame(maxWidth: .infinity, alignment: .center)
+    }
+}
+
+/// SwiftUI presents the confirmation without running a nested modal loop on the main actor.
+struct UpdateButton: View {
+    @ObservedObject var model: AwakeModel
+    @ObservedObject var updater: Updater
+    let release: AppRelease
+    let compact: Bool
+    @State private var confirming = false
+
+    var body: some View {
+        Button { confirming = true } label: {
+            if compact { Text("Update") } else { Text("Update to \(release.version.description)…") }
+        }
+        .confirmationDialog("Update Ceylon to \(release.version.description)?", isPresented: $confirming, titleVisibility: .visible) {
+            Button("Update") { Task { await updater.install(release, model: model) } }
+            Button("Not Now", role: .cancel) {}
+        } message: {
+            if model.hasActiveSession { Text("Ceylon will reopen, which ends the current session.") }
+            else { Text("Ceylon will reopen.") }
+        }
     }
 }
 
@@ -263,4 +326,4 @@ private struct TimerChoicesEditor: View {
     }
 }
 
-#Preview { SettingsView(model: AwakeModel(monitorAutomatically: false)) }
+#Preview { SettingsView(model: AwakeModel(monitorAutomatically: false), updater: Updater()) }

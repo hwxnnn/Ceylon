@@ -12,8 +12,8 @@ settings:
     CODE_SIGN_STYLE: Automatic
     ENABLE_HARDENED_RUNTIME: YES
     SWIFT_EMIT_LOC_STRINGS: YES
-    MARKETING_VERSION: 1.0.0
-    CURRENT_PROJECT_VERSION: 1
+    MARKETING_VERSION: "1.1"
+    CURRENT_PROJECT_VERSION: 2
 targets:
   Ceylon:
     type: application
@@ -24,6 +24,7 @@ targets:
       - path: Shared/CodeSignature.swift
       - path: Sources/CeylonCore/SessionDuration.swift
       - path: Sources/CeylonCore/AppLanguage.swift
+      - path: Sources/CeylonCore/AppUpdate.swift
       - path: Sources/CeylonCore/EnglishText.swift
       - path: Sources/CeylonCore/PowerProtection.swift
       - path: Sources/CeylonCore/AutomationRules.swift
@@ -32,11 +33,16 @@ targets:
       - path: Sources/CeylonCore/ProcessSnapshot.swift
       - path: Sources/CeylonCore/AgentActivity.swift
       - path: Sources/CeylonCore/AgentSignal.swift
+      - path: Sources/CeylonCore/HermesGateway.swift
       - path: Sources/CeylonCore/JSONText.swift
       - path: Sources/CeylonCore/AgentIntegrationInstaller.swift
       - path: Sources/CeylonCore/AgentInstallation.swift
       - path: Sources/CeylonCore/CustomAgent.swift
+      - path: Sources/CeylonCore/CustomAgentInbox.swift
       - path: AgentIntegrations
+        type: folder
+        buildPhase: resources
+      - path: Skills/ceylon-custom-agent
         type: folder
         buildPhase: resources
       - path: Ceylon.icon

@@ -8,7 +8,7 @@ enum ProcessSnapshot {
               info.pbi_uid == getuid(), info.pbi_status != SZOMB else { return nil }
         return Double(info.pbi_start_tvsec) + Double(info.pbi_start_tvusec) / 1_000_000
     }
-    static func capture() throws -> [RunningProcessInfo] {
+    static func capture(includingLaunchPaths: Bool = true) throws -> [RunningProcessInfo] {
         let count = proc_listallpids(nil, 0)
         guard count > 0 else { throw snapshotError() }
         var pids = [pid_t](repeating: 0, count: Int(count) + 128)
@@ -38,13 +38,16 @@ enum ProcessSnapshot {
         for (pid, owner) in owners.sorted(by: { $0.key > $1.key }) where isOurs(pid) {
             var path = [CChar](repeating: 0, count: 4 * Int(MAXPATHLEN))
             let bytes = path.withUnsafeMutableBytes { proc_pidpath(pid, $0.baseAddress, UInt32($0.count)) }
-            // An update can delete a running agent's file, which leaves only the path it was started with.
-            guard let executable = bytes > 0 ? String(cString: path)
-                    : owner.user == user ? argumentData(for: pid).flatMap(decodeLaunchPath) : nil else { continue }
-            let name = (executable as NSString).lastPathComponent
-            let arguments = owner.user == user && RunningProcessInfo.needsArguments(executableName: name) ? arguments(for: pid) : []
-            var process = RunningProcessInfo(id: pid, parentID: owner.parent,
-                                             executablePath: executable, arguments: arguments)
+            let resolved = bytes > 0 ? String(cString: path) : nil
+            // Agent-only scans need arguments only for interpreters and known agent binaries.
+            // A missing executable may have been removed during an update, leaving just its launch path.
+            let needsArguments = resolved.map { RunningProcessInfo.needsArguments(executableName: ($0 as NSString).lastPathComponent) }
+            let data = owner.user == user && (includingLaunchPaths || needsArguments != false) ? argumentData(for: pid) : nil
+            guard let executable = resolved ?? data.flatMap(decodeLaunchPath) else { continue }
+            let decode = needsArguments ?? RunningProcessInfo.needsArguments(executableName: (executable as NSString).lastPathComponent)
+            let arguments = decode ? data.map { decodeArguments($0) } ?? [] : []
+            var process = RunningProcessInfo(id: pid, parentID: owner.parent, executablePath: executable,
+                                             arguments: arguments, launchPath: includingLaunchPaths ? data.flatMap(launchPath) : nil)
             if let script = process.scriptPath, !script.hasPrefix("/") {
                 process.workingDirectory = workingDirectory(for: pid)
             }
@@ -60,10 +63,6 @@ enum ProcessSnapshot {
             $0.withMemoryRebound(to: CChar.self, capacity: Int(MAXPATHLEN)) { String(cString: $0) }
         }
         return path.hasPrefix("/") ? path : nil
-    }
-
-    private static func arguments(for pid: pid_t) -> [String] {
-        argumentData(for: pid).map(decodeArguments) ?? []
     }
 
     private static func argumentData(for pid: pid_t) -> Data? {
@@ -83,9 +82,22 @@ enum ProcessSnapshot {
         return path.isEmpty ? nil : String(decoding: path, as: UTF8.self)
     }
 
+    /// The path a process was run as. Apple's make hands over to gnumake beside it and leaves its own path only in the
+    /// first argument, so that counts when it's another command in the same folder. A process can put any title there.
+    static func launchPath(_ data: Data) -> String? {
+        guard let path = decodeLaunchPath(data) else { return nil }
+        // The kernel pads the path to eight bytes. Another zero is an empty first argument, and decoding would return the next one.
+        let start = data.startIndex + MemoryLayout<Int32>.size + (path.utf8.count / 8 + 1) * 8
+        guard start < data.endIndex, data[start] != 0,
+              let first = decodeArguments(data, limit: 1).first, first.hasPrefix("/"), first != path,
+              (first as NSString).deletingLastPathComponent == (path as NSString).deletingLastPathComponent,
+              access(first, X_OK) == 0 else { return path }
+        return first
+    }
+
     /// KERN_PROCARGS2 contains argc, executable path, padding, argv, then environment.
     /// Stop at argc: environment variables are never decoded or retained.
-    static func decodeArguments(_ data: Data) -> [String] {
+    static func decodeArguments(_ data: Data, limit: Int = .max) -> [String] {
         guard data.count >= MemoryLayout<Int32>.size else { return [] }
         let count = data.withUnsafeBytes { $0.loadUnaligned(as: Int32.self) }
         guard count > 0, count <= 32_768 else { return [] }
@@ -94,7 +106,7 @@ enum ProcessSnapshot {
         while cursor < bytes.count && bytes[cursor] != 0 { cursor += 1 }
         while cursor < bytes.count && bytes[cursor] == 0 { cursor += 1 }
         var arguments: [String] = []
-        for _ in 0..<count {
+        for _ in 0..<min(Int(count), limit) {
             let start = cursor
             while cursor < bytes.count && bytes[cursor] != 0 { cursor += 1 }
             guard cursor < bytes.count else { return [] }

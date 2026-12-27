@@ -6,7 +6,10 @@ import ServiceManagement
 
 @MainActor
 private final class TestHelper: ClosedLidHelper {
-    let status = SMAppService.Status.enabled
+    var status = SMAppService.Status.enabled
+    var registrationStatus: SMAppService.Status?
+    var registrationFails = false
+    var approvalRequests = 0
     var onConnectionLoss: (() -> Void)?
     var failRenewal = false
     var renewalDelay: Duration?
@@ -15,7 +18,13 @@ private final class TestHelper: ClosedLidHelper {
     var ends = 0
     var disconnects = 0
 
-    func register() throws {}
+    func register() throws {
+        if status == .notRegistered || status == .notFound {
+            if let registrationStatus { status = registrationStatus }
+            if registrationFails { throw failure("Simulated registration failure") }
+        }
+    }
+    func openApprovalSettings() { approvalRequests += 1 }
     func unregister() async throws {}
     func renew() async throws {
         attempts += 1
@@ -64,6 +73,7 @@ struct VerifyReliability {
     private static func verify() async throws {
         NSApplication.shared.setActivationPolicy(.prohibited)
         if !CommandLine.arguments.contains("--simulated") {
+            _ = try PowerSettings().isSleepDisabled() // Read the live listing, without changing it.
             try await verifyLease()
             try await verifyScans()
         }
@@ -73,9 +83,14 @@ struct VerifyReliability {
         try await verifyUpdates()
         try await verifyRestart()
         try await verifyTimerChoices()
+        try await verifyHelperApproval()
         try await verifyLidWarning()
         try await verifyAgents()
         try await verifyPlugin()
+        try await verifyFirstAdapter()
+        try await verifyPluginRecovery()
+        try await verifyTemporaryApp()
+        try await verifyWithdrawnUpdate()
         try await verifyLanguage()
         try await verifyDock()
         try await verifyCleanup()
@@ -186,7 +201,7 @@ struct VerifyReliability {
         model.setAwake(true)
         try await waitUntil { helper.attempts == 1 }
         let stops = mac.stops
-        model.tick(at: model.deadline!)
+        model.tick(at: model.countdownEnd!)
         try require(model.isAutoSession && model.isAwake && mac.stops == stops, "Timer released before the first scan.")
         model.applyAutomaticScan(matches: [], error: failure("Scan failed"))
         try require(model.isAwake, "A transient failure broke the handoff.")
@@ -218,7 +233,7 @@ struct VerifyReliability {
         model.powerAdapterOnly = true
         mac.power = .battery
         model.tick()
-        model.tick(at: model.deadline!)
+        model.tick(at: model.countdownEnd!)
         mac.power = .powerAdapter
         model.tick()
         try require(model.isAutoSession && !model.isAwake, "A paused countdown held the Mac awake through the handoff.")
@@ -227,7 +242,7 @@ struct VerifyReliability {
         model.automation.appsEnabled = false
         model.automation.agentsEnabled = false
         model.automation.commandsEnabled = false
-        model.tick(at: model.deadline!)
+        model.tick(at: model.countdownEnd!)
         try require(model.isAutoSession && !model.isAwake, "The handoff waited for rules that are all off.")
         await model.shutdown()
     }
@@ -285,12 +300,24 @@ struct VerifyReliability {
         try require(model.deadline!.timeIntervalSinceNow > 44 * 60, "Pressing the edited button didn't use its new time.")
         await model.shutdown()
         let restored = simulated(defaults, TestMac(), TestHelper())
-        try require(restored.timerChoices == [.fifteenMinutes, custom, .oneHour, .twoHours] && restored.duration == custom, "Custom times weren't restored.")
+        try require(restored.timerChoices == [.tenMinutes, custom, .oneHour, .twoHours] && restored.duration == custom, "Custom times weren't restored.")
         await restored.shutdown()
+        defaults.removeObject(forKey: "timerChoices")
+        defaults.set(900, forKey: "duration")
+        let upgraded = simulated(defaults, TestMac(), TestHelper())
+        upgraded.setAwake(true)
+        try require(upgraded.timerChoices.first == .fifteenMinutes && upgraded.duration == .fifteenMinutes &&
+                    (upgraded.deadline?.timeIntervalSinceNow ?? 0) > 899, "The saved 1.0 countdown was shortened.")
+        upgraded.selectDuration(.oneHour)
+        await upgraded.shutdown()
+        let reopened = simulated(defaults, TestMac(), TestHelper())
+        try require(reopened.timerChoices.first == .fifteenMinutes && reopened.duration == .oneHour, "The migrated button disappeared.")
+        await reopened.shutdown()
+        defaults.set(custom.rawValue, forKey: "duration")
         for saved in [[900, 900, 3600, 7200], [900, 1800], [900, 1800, 3600, 61]] {
             defaults.set(saved, forKey: "timerChoices")
             let model = simulated(defaults, TestMac(), TestHelper())
-            try require(model.timerChoices == SessionDuration.defaultTimes && model.duration == .fifteenMinutes, "Unusable saved times weren't replaced.")
+            try require(model.timerChoices == SessionDuration.defaultTimes && model.duration == .tenMinutes, "Unusable saved times weren't replaced.")
             await model.shutdown()
         }
     }
@@ -306,17 +333,69 @@ struct VerifyReliability {
         model.selectDuration(.fifteenMinutes)
         try require(!model.hasActiveSession, "Choosing a time started a session.")
         model.setAwake(true)
-        let first = model.deadline!, stops = mac.stops
+        let first = model.countdownEnd!, stops = mac.stops
         try await Task.sleep(for: .milliseconds(200))
         model.selectDuration(.fifteenMinutes)
-        try require(model.deadline! >= first + 0.2 && model.isAwake && mac.stops == stops, "The countdown didn't restart cleanly.")
+        try require(model.countdownEnd! >= first + .milliseconds(200) && model.isAwake && mac.stops == stops, "The countdown didn't restart cleanly.")
+        let newEnd = model.countdownEnd!
+        for jump: TimeInterval in [3600, -3600] {
+            let shifted = Date().addingTimeInterval(jump)
+            model.tick(at: newEnd - .seconds(30), wallTime: shifted)
+            try require(model.isAwake && model.countdownEnd == newEnd && model.deadline == shifted + 30,
+                        "A clock change altered the remaining time.")
+        }
         model.tick(at: first)
         try require(model.isAwake, "The earlier countdown still ended the session.")
         model.selectDuration(.automatic)
         model.applyAutomaticScan(matches: [AutomationMatch(id: "agent:Codex", title: "Codex")], error: nil)
         model.selectDuration(.automatic)
         try require(model.isAwake && !model.automaticMatches.isEmpty, "Choosing Auto again interrupted it.")
+        model.automation.gracePeriod = .thirtySeconds
+        model.applyAutomaticScan(matches: [], error: nil)
+        let ended = ContinuousClock.now
+        model.tick(at: ended + .seconds(29), wallTime: Date() + 3600)
+        try require(model.isAwake, "A forward clock change shortened the release delay.")
+        model.tick(at: ended + .seconds(31), wallTime: Date() - 3600)
+        try require(!model.isAwake && model.isAutoSession, "A backward clock change extended the release delay.")
         await model.shutdown()
+    }
+
+    private static func verifyHelperApproval() async throws {
+        let suite = "Ceylon.Approval.\(UUID())"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let helper = TestHelper()
+        helper.status = .notRegistered
+        helper.registrationFails = true
+        let mac = TestMac()
+        let model = AwakeModel(defaults: defaults, monitorAutomatically: false, helper: helper, display: mac, lid: mac, assertions: mac)
+        model.setClosedLid(true)
+        helper.status = .enabled
+        model.refreshServices()
+        try require(!model.closedLidEnabled && helper.approvalRequests == 0 && model.errorMessage != nil,
+                    "A registration failure left a pending request.")
+        helper.status = .notRegistered
+        helper.registrationStatus = .requiresApproval
+        model.errorMessage = nil
+        model.setClosedLid(true)
+        try require(!model.closedLidEnabled && helper.approvalRequests == 1 && model.errorMessage == nil,
+                    "A thrown registration skipped approval.")
+        helper.status = .enabled
+        model.refreshServices()
+        try require(model.closedLidEnabled && model.heatProtectionEnabled, "Approval lost the user's choice.")
+        await model.shutdown()
+
+        helper.registrationFails = false
+        helper.status = .notRegistered
+        let reopened = simulated(defaults, TestMac(), helper)
+        reopened.openHelperApproval()
+        try require(reopened.closedLidEnabled && helper.status == .requiresApproval && helper.approvalRequests == 2,
+                    "The approval button didn't register a missing helper.")
+        reopened.setClosedLid(false)
+        helper.status = .enabled
+        reopened.refreshServices()
+        try require(!reopened.closedLidEnabled, "Approval re-enabled a cancelled request.")
+        await reopened.shutdown()
     }
 
     /// Starting a hold shouldn't flash "Keep lid open" while the helper confirms, but real problems must show.
@@ -328,9 +407,9 @@ struct VerifyReliability {
         let model = simulated(defaults, mac, helper)
         model.duration = .automatic
         model.setAwake(true)
-        try require(model.isWaitingForMatch, "Auto Awake didn't show that it was waiting during its first check.")
+        try require(model.isWaitingForMatch, "Auto Mode didn't show that it was waiting during its first check.")
         model.applyAutomaticScan(matches: [], error: nil)
-        try require(!model.isAwake && model.isWaitingForMatch, "Auto Awake without a match kept the Mac awake.")
+        try require(!model.isAwake && model.isWaitingForMatch, "Auto Mode without a match kept the Mac awake.")
 
         helper.renewalDelay = .milliseconds(300)
         model.duration = .fifteenMinutes
@@ -387,13 +466,21 @@ struct VerifyReliability {
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         var installed: Set<AgentProduct> = [.codex]
-        let model = AwakeModel(defaults: defaults, monitorAutomatically: false, installedAgents: { installed })
+        let mac = TestMac()
+        let model = AwakeModel(defaults: defaults, monitorAutomatically: false, helper: TestHelper(), display: mac,
+                               lid: mac, assertions: mac, installedAgents: { installed }, agentInstaller: nil)
         try require(model.installedAgents == [.codex], "Installed agents weren't found at launch.")
         model.automation.disabledAgents = [.pi]
         installed = [.codex, .pi]
         model.refreshAgents()
         try require(model.installedAgents == [.codex, .pi] && model.automation.disabledAgents == [.pi],
                     "A newly installed agent wasn't found, or lost its saved choice.")
+        model.installPlugin()
+        model.duration = .automatic
+        model.setAwake(true)
+        model.applyAutomaticScan(matches: [AutomationMatch(id: AgentProduct.hermes.matchID, title: AgentProduct.hermes.title)], error: nil)
+        model.refreshAgents()
+        try require(model.installedAgents.contains(.hermes), "An active Hermes gateway wasn't offered in Settings.")
         await model.shutdown()
     }
 
@@ -423,6 +510,185 @@ struct VerifyReliability {
         try require(model.automation.agentsEnabled, "Installing the plugin lost the saved choice.")
         model.removePlugin()
         try require(!model.automaticMatches.contains { $0.id == agent.matchID } && model.isAwake, "Removing the plugin kept an agent, or dropped a command.")
+        await model.shutdown()
+    }
+
+    /// In 1.0, a Mac with Codex and OpenClaw could have consent but no files to install.
+    private static func verifyFirstAdapter() async throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let suite = "Ceylon.FirstAdapter.\(UUID())"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer {
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: home)
+        }
+        let installer = AgentIntegrationInstaller(home: home, resources: URL(fileURLWithPath: "AgentIntegrations"),
+                                                   executable: URL(fileURLWithPath: "/Applications/Ceylon.app/Contents/MacOS/Ceylon"))
+        try FileManager.default.createDirectory(at: installer.root(for: .openClaw), withIntermediateDirectories: true)
+        try Data("{}".utf8).write(to: installer.openClawSettings)
+        var rules = AutomationConfiguration()
+        rules.appsEnabled = false
+        rules.commandsEnabled = false
+        rules.setCustomAgent(name: "Working", script: "exit 0")
+        defaults.set(try JSONEncoder().encode(rules), forKey: "automation")
+        let mac = TestMac()
+        for approved in [false, true] {
+            if approved { defaults.set(true, forKey: "agentAdaptersApproved") }
+            let monitor = AutomaticActivityMonitor(capture: { [] }, customAgents: CustomAgentMonitor(run: { _ in .working }))
+            let model = AwakeModel(defaults: defaults, helper: TestHelper(), display: mac, lid: mac, assertions: mac,
+                                   activityMonitor: monitor, installedAgents: { [.codex, .openClaw] }, agentInstaller: installer)
+            model.duration = .automatic
+            model.setAwake(true)
+            if approved {
+                try require(installer.installedTools == [.openClaw], "Auto skipped the first approved adapter.")
+                try await waitUntil { model.automaticMatches.contains { $0.title == "Working" } && model.isAwake }
+                model.removePlugin()
+                try require(installer.installedTools.isEmpty && !model.isPluginInstalled, "Auto reinstalled the removed plugin.")
+            } else {
+                try require(installer.installedTools.isEmpty && !model.isPluginApproved && !model.isAwake, "Auto assumed consent.")
+            }
+            await model.shutdown()
+        }
+    }
+
+    private static func verifyPluginRecovery() async throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let suite = "Ceylon.PluginRecovery.\(UUID())"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer {
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: home)
+        }
+        let installer = AgentIntegrationInstaller(home: home, resources: URL(fileURLWithPath: "AgentIntegrations"),
+                                                   executable: URL(fileURLWithPath: "/Applications/Ceylon.app/Contents/MacOS/Ceylon"))
+        try FileManager.default.createDirectory(at: installer.root(for: .openClaw), withIntermediateDirectories: true)
+        try Data(#"{"plugins":{"allow":["other"]}}"#.utf8).write(to: installer.openClawSettings)
+        let mac = TestMac()
+        func launch() -> AwakeModel {
+            AwakeModel(defaults: defaults, monitorAutomatically: false, helper: TestHelper(), display: mac, lid: mac,
+                       assertions: mac, installedAgents: { [.openClaw] }, agentInstaller: installer)
+        }
+        let model = launch()
+        model.installPlugin()
+        let valid = try Data(contentsOf: installer.openClawSettings)
+        try require(model.isPluginInstalled && model.openClawPolicyBlocked && !model.automation.disabledAgents.contains(.openClaw),
+                    "OpenClaw policy was ignored or changed the user's rule.")
+        try (valid + Data("!".utf8)).write(to: installer.openClawSettings)
+        model.removePlugin()
+        try require(model.errorMessage != nil && model.canRemovePlugin && !model.isPluginApproved, "Cleanup couldn't be retried.")
+        await model.shutdown()
+        try valid.write(to: installer.openClawSettings)
+        let reopened = launch()
+        try require(!reopened.isPluginInstalled && reopened.canRemovePlugin, "Relaunch lost pending cleanup or restored consent.")
+        reopened.removePlugin()
+        try require(reopened.errorMessage == nil && !reopened.canRemovePlugin && installer.installedTools.isEmpty,
+                    "Repairing settings didn't allow cleanup to finish.")
+        await reopened.shutdown()
+    }
+
+    private static func verifyTemporaryApp() async throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let suite = "Ceylon.TemporaryApp.\(UUID())"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer {
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: home)
+        }
+        let resources = URL(fileURLWithPath: "AgentIntegrations")
+        let installed = AgentIntegrationInstaller(home: home, resources: resources,
+                                                  executable: URL(fileURLWithPath: "/Applications/Ceylon.app/Contents/MacOS/Ceylon"))
+        let temporary = AgentIntegrationInstaller(home: home, resources: resources,
+                                                  executable: URL(fileURLWithPath: "/Volumes/Ceylon/Ceylon.app/Contents/MacOS/Ceylon"))
+        let tools: [AgentIntegrationInstaller.Tool] = [.cursor, .antigravity]
+        for tool in tools { try FileManager.default.createDirectory(at: installed.root(for: tool), withIntermediateDirectories: true) }
+        try installed.install()
+        let before = try tools.map { try Data(contentsOf: installed.file(for: $0)) }
+        let mac = TestMac()
+        let model = AwakeModel(defaults: defaults, helper: TestHelper(), display: mac, lid: mac, assertions: mac,
+                               activityMonitor: AutomaticActivityMonitor(capture: { [] }), installedAgents: { [.cursor, .antigravity] },
+                               agentInstaller: temporary)
+        model.duration = .automatic
+        model.setAwake(true)
+        model.installPlugin()
+        let after = try tools.map { try Data(contentsOf: installed.file(for: $0)) }
+        try require(before == after && model.errorMessage != nil, "A temporary app redirected existing hooks.")
+        await model.shutdown()
+    }
+
+    /// The latest page points back to 1.0 and the cached 1.1 archive is gone.
+    private final class WithdrawnRelease: URLProtocol {
+        override class func canInit(with request: URLRequest) -> Bool { true }
+        override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+        override func startLoading() {
+            let latest = request.url?.lastPathComponent == "latest"
+            let url = latest ? URL(string: "https://example.invalid/releases/tag/1.0")! : request.url!
+            let response = HTTPURLResponse(url: url, statusCode: latest ? 200 : 404, httpVersion: nil, headerFields: nil)!
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: Data())
+            client?.urlProtocolDidFinishLoading(self)
+        }
+        override func stopLoading() {}
+    }
+
+    private static func verifyWithdrawnUpdate() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let suite = "Ceylon.Withdrawn.\(UUID())"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer {
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: folder)
+        }
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [WithdrawnRelease.self]
+        let source = AppUpdateSource(repository: URL(string: "https://example.invalid")!, session: URLSession(configuration: config))
+        let release = AppRelease(tag: "1.1", version: AppVersion("1.1")!)
+        let updater = Updater(defaults: defaults, source: source, app: folder, version: "1.0", state: .available(release))
+        let helper = TestHelper()
+        let model = simulated(defaults, TestMac(), helper, monitor: AutomaticActivityMonitor(capture: {
+            [RunningProcessInfo(id: 10, parentID: 1, executablePath: "/bin/job", arguments: [])]
+        }))
+        model.automation.agentsEnabled = false
+        model.automation.appsEnabled = false
+        model.automation.commands = [CommandRule(command: "job")]
+        model.duration = .automatic
+        model.setAwake(true)
+        try await waitUntil { model.isAwake && helper.attempts > 0 && !model.waitingForLidProtection }
+        let initialRenewals = helper.attempts
+        let window = NSWindow(), sheet = NSWindow()
+        window.alphaValue = 0
+        sheet.alphaValue = 0
+        window.beginSheet(sheet, completionHandler: nil)
+        do {
+            try updater.checkForOpenSheets(model: model)
+            throw failure("An editor sheet didn't block the update.")
+        } catch AppUpdateError.sheetOpen {}
+        window.endSheet(sheet)
+        try await waitUntil { sheet.sheetParent == nil && window.attachedSheet == nil }
+        window.orderOut(nil)
+        try updater.checkForOpenSheets(model: model)
+        await updater.install(release, model: model)
+        try require(updater.state == .failed(AppUpdateError.downloadFailed.localizedDescription),
+                    "A withdrawn release didn't report its failure in Settings.")
+        try require(updater.available == nil && !updater.isBusy, "Check Now wasn't restored after a failed download.")
+        // Leave the error visible beyond the helper's 45-second lease in the extended check.
+        if CommandLine.arguments.contains("--extended") {
+            for _ in 0..<6 {
+                try await Task.sleep(for: .seconds(10))
+                try require(!model.automaticMatches.isEmpty && model.isAwake && !model.waitingForLidProtection,
+                            "A visible update failure stalled Auto Mode.")
+            }
+            try require(helper.attempts >= initialRenewals + 5, "Renewals stalled after a failed update.")
+        }
+        model.tick()
+        try await waitUntil { helper.attempts > initialRenewals }
+        try require(model.isAwake && !model.hasShutDown && helper.ends == 0, "A failed download interrupted the session.")
+        await updater.check(quietly: true)
+        try require(updater.state == .upToDate, "A successful check left an earlier error on screen.")
+        defaults.set(true, forKey: "updateReplacementFailed")
+        Updater(defaults: defaults).reportPreviousFailure(to: model)
+        try require(model.errorMessage == AppUpdateError.installFailed.localizedDescription &&
+                    !defaults.bool(forKey: "updateReplacementFailed"), "A replacement failure was lost across restart.")
         await model.shutdown()
     }
 
@@ -503,7 +769,7 @@ struct VerifyReliability {
         pending.duration = .fifteenMinutes
         pending.countdownEndAction = .setToAuto
         pending.setAwake(true)
-        pending.tick(at: pending.deadline!)
+        pending.tick(at: pending.countdownEnd!)
         try require(pending.isAwake, "A pending handoff dropped its hold.")
 
         let first = DispatchSemaphore(value: 1), resume = DispatchSemaphore(value: 0)
@@ -565,9 +831,9 @@ struct VerifyReliability {
         model.duration = .fifteenMinutes
         model.countdownEndAction = .setToAuto
         model.setAwake(true)
-        try require(fixture.runs == 0, "A script ran outside Auto Awake.")
+        try require(fixture.runs == 0, "A script ran outside Auto Mode.")
         let stops = mac.stops
-        model.tick(at: model.deadline!)
+        model.tick(at: model.countdownEnd!)
         try await waitUntil { fixture.runs == 1 }
         try await Task.sleep(for: .milliseconds(300))
         try require(model.isAutoSession && model.isAwake, "The handoff ended before the script answered.")
