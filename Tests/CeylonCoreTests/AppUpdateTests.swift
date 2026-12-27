@@ -59,7 +59,7 @@ final class AppUpdateTests: XCTestCase {
     private func publish(_ app: URL, as tag: String) throws {
         let archive = root.appendingPathComponent(UUID().uuidString + ".zip")
         try run("/usr/bin/ditto", "-c", "-k", "--keepParent", app.path, archive.path)
-        let path = "/hwxnnn/Ceylon/releases/download/\(tag)/Ceylon-\(tag).zip"
+        let path = "/hwxnnn/Ceylon/releases/download/\(tag)/Ceylon.zip"
         GitHub.pages[path] = (200, path, try Data(contentsOf: archive))
     }
 
@@ -149,7 +149,7 @@ final class AppUpdateTests: XCTestCase {
 
     func testAnythingElseIsRefused() async throws {
         await assertFails(.downloadFailed) { _ = try await self.download("1.1") }
-        let path = "/hwxnnn/Ceylon/releases/download/1.1/Ceylon-1.1.zip"
+        let path = "/hwxnnn/Ceylon/releases/download/1.1/Ceylon.zip"
         GitHub.pages[path] = (404, path, Data())
         await assertFails(.downloadFailed) { _ = try await self.download("1.1") }
         GitHub.pages[path] = (200, path, Data("not a zip".utf8))

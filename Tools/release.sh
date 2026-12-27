@@ -54,7 +54,7 @@ if [[ -z "${SKIP_NOTARIZATION:-}" ]]; then
 fi
 
 print "Creating the zip…"
-zip="$dist/Ceylon-$version.zip"
+zip="$dist/Ceylon.zip"
 rm -f "$zip"
 ditto -c -k --keepParent "$app" "$zip"
 

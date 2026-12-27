@@ -188,7 +188,7 @@ To see what's keeping the Mac awake now, run `pmset -g assertions`.
 
 ## Release
 
-Ceylon is distributed outside the Mac App Store, signed with Developer ID. Versions 1.0 and 1.1 are zips that aren't notarized. The steps below make a notarized disk image.
+Ceylon is distributed outside the Mac App Store, signed with Developer ID. Versions 1.0, 1.1, and 1.1.1 are zips that aren't notarized. The steps below make a notarized disk image.
 
 1. Save your notarization credentials once:
 
@@ -197,9 +197,9 @@ Ceylon is distributed outside the Mac App Store, signed with Developer ID. Versi
    ```
 
 2. Set `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in `project.yml`.
-3. Run `Tools/release.sh`. It builds, signs, checks, and notarizes `dist/Ceylon-<version>.dmg` and `dist/Ceylon-<version>.zip`.
+3. Run `Tools/release.sh`. It builds, signs, checks, and notarizes `dist/Ceylon-<version>.dmg` and `dist/Ceylon.zip`.
 4. Test the download on a Mac with Gatekeeper on.
-5. Publish a GitHub release tagged with the version, such as `1.1`, and attach both files. The install script and updates need the zip, with the tag in its name.
+5. Publish a GitHub release tagged with the version, such as `1.1`, and attach both files. The install script and updates need the zip to be named `Ceylon.zip`.
 
 To check signing without notarizing, run `SKIP_NOTARIZATION=1 Tools/release.sh`.
 

@@ -189,7 +189,7 @@ main() {
   tag=${latest##*/tag/}
   [ "$tag" != "$latest" ] || fail "No release found. The developer probably screwed something up, try again later."
 
-  download_file "$repo/releases/download/$tag/Ceylon-$tag.zip" "$work/Ceylon.zip" || fail "Download failed. Check your network."
+  download_file "$repo/releases/download/$tag/Ceylon.zip" "$work/Ceylon.zip" || fail "Download failed. Check your network."
 
   [ -z "$live" ] || start_step "Checking the signature…"
   ditto -x -k "$work/Ceylon.zip" "$work" 2>"$work/error" || fail "Cannot unzip Ceylon. If this keeps recurring, the developer probably screwed something up."

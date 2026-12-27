@@ -63,7 +63,7 @@ struct AppUpdateSource {
     /// Downloads a release into a folder and returns the app once it's known to be genuine and to work on this Mac.
     func download(_ release: AppRelease, to folder: URL,
                   system: OperatingSystemVersion = ProcessInfo.processInfo.operatingSystemVersion) async throws -> URL {
-        let address = repository.appendingPathComponent("releases/download/\(release.tag)/Ceylon-\(release.tag).zip")
+        let address = repository.appendingPathComponent("releases/download/\(release.tag)/Ceylon.zip")
         let archive = folder.appendingPathComponent("Ceylon.zip")
         do {
             let (file, response) = try await session.download(from: address)
